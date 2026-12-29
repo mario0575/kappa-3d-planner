@@ -1105,7 +1105,7 @@ export function TrailerPlanner() {
     }
     if (sinkEdgeX - bCursor >= 0.6) bottomGaps.push({ start: bCursor, end: sinkEdgeX });
 
-    const dimTopBand = 58;
+    const dimTopBand = 76;
     const dimBottomBand = 56;
     const totalW = pdfDimLeft + boardPxW + tonguePxW + 8;
     const totalH = dimTopBand + boardPxH + dimBottomBand;
@@ -1126,7 +1126,7 @@ export function TrailerPlanner() {
           className="relative"
         >
           <div
-            style={{ left: pdfDimLeft, top: 6, width: boardPxW, height: 18 }}
+            style={{ left: pdfDimLeft, top: 4, width: boardPxW, height: 18 }}
             className="absolute flex items-center"
           >
             <div className="h-2.5 w-[1.5px] bg-slate-800" />
@@ -1143,16 +1143,16 @@ export function TrailerPlanner() {
             return (
               <div
                 key={`trun-${idx}`}
-                style={{ left: pdfDimLeft + run.start * CELL, top: 28, width: wFt * CELL, height: 22 }}
+                style={{ left: pdfDimLeft + run.start * CELL, top: 26, width: wFt * CELL, height: 20 }}
                 className="absolute flex items-center"
               >
-                <div className="h-3 w-[1.5px] bg-red-700" />
+                <div className="h-2.5 w-[1.5px] bg-red-700" />
                 <div className="h-[1.5px] flex-1 bg-red-700" />
                 <span className="mx-0.5 whitespace-nowrap rounded bg-white px-1 font-mono text-[10px] font-black text-red-700">
                   {fmtFt(wFt)}' ({Math.round(wFt * 12)}")
                 </span>
                 <div className="h-[1.5px] flex-1 bg-red-700" />
-                <div className="h-3 w-[1.5px] bg-red-700" />
+                <div className="h-2.5 w-[1.5px] bg-red-700" />
               </div>
             );
           })}
@@ -1162,19 +1162,35 @@ export function TrailerPlanner() {
             return (
               <div
                 key={`tgap-${idx}`}
-                style={{ left: pdfDimLeft + gap.start * CELL, top: 28, width: gFt * CELL, height: 22 }}
+                style={{ left: pdfDimLeft + gap.start * CELL, top: 26, width: gFt * CELL, height: 20 }}
                 className="absolute flex items-center"
               >
-                <div className="h-3 w-[1.5px] bg-sky-700" />
+                <div className="h-2.5 w-[1.5px] bg-sky-700" />
                 <div className="flex-1 border-t border-dashed border-sky-700" />
                 <span className="mx-0.5 whitespace-nowrap rounded bg-white px-1 font-mono text-[9.5px] font-extrabold text-sky-800">
-                  Libre {fmtFt(gFt)}'
+                  {fmtFt(gFt)}' ({Math.round(gFt * 12)}")
                 </span>
                 <div className="flex-1 border-t border-dashed border-sky-700" />
-                <div className="h-3 w-[1.5px] bg-sky-700" />
+                <div className="h-2.5 w-[1.5px] bg-sky-700" />
               </div>
             );
           })}
+
+          {hoodZones.map((hz) => (
+            <div
+              key={`hood-dim-${hz.side}`}
+              style={{ left: pdfDimLeft + hz.x * CELL, top: 48, width: hz.w * CELL, height: 20 }}
+              className="absolute flex items-center"
+            >
+              <div className="h-2.5 w-[1.5px] bg-amber-700" />
+              <div className="h-[1.5px] flex-1 bg-amber-700" />
+              <span className="mx-0.5 whitespace-nowrap rounded border border-amber-500 bg-amber-50 px-1.5 font-mono text-[9.5px] font-black text-amber-900">
+                Campana {fmtFt(hz.w)}' ({Math.round(hz.w * 12)}")
+              </span>
+              <div className="h-[1.5px] flex-1 bg-amber-700" />
+              <div className="h-2.5 w-[1.5px] bg-amber-700" />
+            </div>
+          ))}
 
           <div
             style={{ left: 8, top: dimTopBand, width: 34, height: boardPxH }}
@@ -1210,12 +1226,8 @@ export function TrailerPlanner() {
                 <div
                   key={hz.side}
                   style={{ left: hz.x * CELL, top: 0, width: hz.w * CELL, height: hz.d * CELL }}
-                  className="absolute border-2 border-dashed border-amber-500 bg-amber-300/15"
-                >
-                  <span className="absolute bottom-0.5 right-1 rounded bg-white/85 px-1 font-mono text-[9px] font-extrabold text-amber-800">
-                    Campana {fmtFt(hz.w)}'
-                  </span>
-                </div>
+                  className="pointer-events-none absolute border-2 border-dashed border-amber-500 bg-amber-300/15"
+                />
               ))}
               {windows.map((win) => {
                 const norm = normalizeWindow(win);
@@ -1352,7 +1364,7 @@ export function TrailerPlanner() {
                 <div className="h-2 w-[1.5px] bg-sky-700" />
                 <div className="flex-1 border-t border-dashed border-sky-700" />
                 <span className="mx-0.5 whitespace-nowrap rounded bg-white px-1 font-mono text-[9px] font-extrabold text-sky-800">
-                  Libre {fmtFt(gFt)}'
+                  {fmtFt(gFt)}' ({Math.round(gFt * 12)}")
                 </span>
                 <div className="flex-1 border-t border-dashed border-sky-700" />
                 <div className="h-2 w-[1.5px] bg-sky-700" />
