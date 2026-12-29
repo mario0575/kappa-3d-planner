@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import {
   RENT2OWN_BASE_TRAILER_USD,
   RENT2OWN_FINANCEABLE_EQUIPMENT_USD,
@@ -56,7 +57,7 @@ export function Rent2OwnSheetModal({
   quote,
   windowCount = 1,
 }: Rent2OwnSheetModalProps) {
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const isKitchen = trailerKind === "kitchen";
   const hoodCost = lengthFt >= 20 ? 400 : lengthFt >= 16 ? 350 : 300;
@@ -98,9 +99,55 @@ export function Rent2OwnSheetModal({
   const sheetDownPayment = Math.max(0, quote.totalCash - sheetFinancedAmount);
   const activeRent2OwnRow = findNextRent2OwnRow(sheetFinancedAmount);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 print:static print:bg-white print:p-0">
-      <div className="flex max-h-[95vh] w-full max-w-[1180px] flex-col overflow-hidden rounded border border-slate-400 bg-white text-[10px] text-slate-900 shadow-2xl print:max-h-none print:shadow-none">
+  return createPortal(
+    <div
+      id="rent2own-print-root"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2"
+    >
+      <style>{`
+        @media print {
+          @page { size: landscape; margin: 4mm; }
+          html, body {
+            width: 100% !important;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            overflow: hidden !important;
+          }
+          body > *:not(#rent2own-print-root) {
+            display: none !important;
+          }
+          #rent2own-print-root {
+            position: fixed !important;
+            inset: 0 !important;
+            display: block !important;
+            background: #ffffff !important;
+            padding: 0 !important;
+          }
+          #rent2own-sheet-card {
+            max-height: none !important;
+            width: 100% !important;
+            max-width: none !important;
+            border: none !important;
+            box-shadow: none !important;
+            transform: scale(0.84);
+            transform-origin: top left;
+          }
+          #rent2own-sheet-grid {
+            display: grid !important;
+            grid-template-columns: 520px 1fr !important;
+            gap: 8px !important;
+            overflow: visible !important;
+            padding: 0 !important;
+          }
+        }
+      `}</style>
+
+      <div
+        id="rent2own-sheet-card"
+        className="flex max-h-[95vh] w-full max-w-[1180px] flex-col overflow-hidden rounded border border-slate-400 bg-white text-[10px] text-slate-900 shadow-2xl"
+      >
         <div className="flex items-center justify-between bg-[#0b1736] px-4 py-2 text-white print:hidden">
           <span className="text-xs font-extrabold tracking-wide">
             RENT 2 OWN — {quote.stateRule.name.toUpperCase()} · {lengthFt}'
@@ -123,7 +170,10 @@ export function Rent2OwnSheetModal({
           </div>
         </div>
 
-        <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[540px_1fr]">
+        <div
+          id="rent2own-sheet-grid"
+          className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[540px_1fr]"
+        >
           {/* TABLA IZQUIERDA (VALORES FIJOS DE REFERENCIA) */}
           <div className="flex border border-slate-500">
             <div className="flex w-20 shrink-0 flex-col justify-between border-r border-slate-500 text-center font-bold">
@@ -431,6 +481,7 @@ export function Rent2OwnSheetModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
