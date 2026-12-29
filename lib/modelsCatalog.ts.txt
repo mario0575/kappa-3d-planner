@@ -1,0 +1,19 @@
+export interface ModelCatalogItem {
+  id: string;
+  name: string;
+  url: string;
+}
+
+export const MODELS_CATALOG: ModelCatalogItem[] = [
+  { id: "repisa_inox", name: "Repisa Inox", url: "/models/repisa_inox.glb" },
+  { id: "estufa_4q", name: "Estufa 4Q", url: "/models/estufa_4q.glb" },
+  { id: "mesa_fria_48", name: "Mesa Fría 48\"", url: "/models/mesa_fria_48.glb" },
+  { id: "bano_maria_bme2", name: "Baño María BME2", url: "/models/bano_maria_bme2.glb" },
+  { id: "bano_maria_bme3", name: "Baño María BME3", url: "/models/bano_maria_bme3.glb" },
+  { id: "plancha_4ft", name: "Plancha 4ft", url: "/models/plancha_4ft.glb" },
+  { id: "asador_2ft", name: "Asador 2ft", url: "/models/asador_2ft.glb" },
+  { id: "estufa_2q", name: "Estufa 2Q", url: "/models/estufa_2q.glb" },
+  { id: "mesa_fria_kms29", name: "Mesa Fría KMS29", url: "/models/mesa_fria_kms29.glb" },
+  { id: "extractor_centrifugo", name: "Extractor Centrífugo", url: "/models/extractor_centrifugo.glb" },
+  { id: "refrigerador_1p", name: "Refrigerador 1P", url: "/models/refrigerador_1p.glb" },
+];
