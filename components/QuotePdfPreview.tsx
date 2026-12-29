@@ -84,13 +84,12 @@ export function QuotePdfPreview({
         @media print {
           @page {
             size: letter portrait;
-            margin: 0.2in;
+            margin: 0.25in;
           }
           header, aside, footer, nav, .print\\:hidden {
             display: none !important;
           }
           html, body, #root, main {
-            display: block !important;
             width: 100% !important;
             height: auto !important;
             min-height: 0 !important;
@@ -106,20 +105,23 @@ export function QuotePdfPreview({
             padding: 0 !important;
             border-radius: 0 !important;
             box-shadow: none !important;
-            transform: scale(0.84);
-            transform-origin: top left;
+            background: #ffffff !important;
+            font-size: 10px !important;
           }
-          .kappa-two-col-table {
-            display: table !important;
-            width: 119% !important;
-            table-layout: fixed !important;
-            border-collapse: separate !important;
-            border-spacing: 16px 0 !important;
+          .kappa-grid-2 {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: flex-start !important;
+            gap: 14px !important;
+            width: 100% !important;
           }
-          .kappa-two-col-cell {
-            display: table-cell !important;
-            width: 50% !important;
-            vertical-align: top !important;
+          .kappa-col-50 {
+            flex: 1 1 0% !important;
+            min-width: 0 !important;
+          }
+          .kappa-nobreak {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
           }
           .kappa-dark-summary {
             background-color: #0f172a !important;
@@ -131,7 +133,7 @@ export function QuotePdfPreview({
       `}</style>
 
       {/* Encabezado */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-900 pb-3">
+      <div className="kappa-nobreak flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-900 pb-3">
         <div>
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-red-600">
             Trailers Premium · Desde 2018
@@ -157,13 +159,13 @@ export function QuotePdfPreview({
       </div>
 
       {/* Preparada para / por */}
-      <div className="kappa-two-col-table mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-        <div className="kappa-two-col-cell rounded-lg border border-slate-300 border-l-4 border-l-red-600 px-3.5 py-2">
+      <div className="kappa-grid-2 mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="kappa-col-50 kappa-nobreak rounded-lg border border-slate-300 border-l-4 border-l-red-600 px-3.5 py-2">
           <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Preparada para</p>
           <p className="text-sm font-extrabold text-slate-900">{clientName.trim() || "—"}</p>
           {clientPhone.trim() && <p className="text-[11px] text-slate-600">{clientPhone.trim()}</p>}
         </div>
-        <div className="kappa-two-col-cell rounded-lg border border-slate-300 px-3.5 py-2">
+        <div className="kappa-col-50 kappa-nobreak rounded-lg border border-slate-300 px-3.5 py-2">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[9px] font-black uppercase tracking-wider text-slate-500">Preparada por</p>
@@ -178,10 +180,10 @@ export function QuotePdfPreview({
       </div>
 
       {/* Cuerpo principal en 2 columnas */}
-      <div className="kappa-two-col-table mt-4 grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div className="kappa-grid-2 mt-4 grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* Columna izquierda */}
-        <div className="kappa-two-col-cell space-y-4">
-          <section>
+        <div className="kappa-col-50 space-y-4">
+          <section className="kappa-nobreak">
             <div className="mb-1.5 flex items-baseline justify-between border-b border-red-600 pb-0.5">
               <h2 className="text-xs font-black text-slate-900">
                 <span className="mr-1.5 text-red-600">01</span>Conceptos
@@ -212,7 +214,7 @@ export function QuotePdfPreview({
             </table>
           </section>
 
-          <section className="mt-4">
+          <section className="kappa-nobreak">
             <div className="mb-1.5 flex items-baseline justify-between border-b border-red-600 pb-0.5">
               <h2 className="text-xs font-black text-slate-900">
                 <span className="mr-1.5 text-red-600">02</span>Equipo Incluido
@@ -238,8 +240,8 @@ export function QuotePdfPreview({
         </div>
 
         {/* Columna derecha */}
-        <div className="kappa-two-col-cell space-y-4">
-          <section>
+        <div className="kappa-col-50 space-y-4">
+          <section className="kappa-nobreak">
             <div className="mb-1.5 flex items-baseline justify-between border-b border-red-600 pb-0.5">
               <h2 className="text-xs font-black text-slate-900">
                 <span className="mr-1.5 text-red-600">03</span>Plano 2D
@@ -251,7 +253,7 @@ export function QuotePdfPreview({
             </div>
           </section>
 
-          <section className="mt-4">
+          <section className="kappa-nobreak">
             <div className="mb-1.5 border-b border-red-600 pb-0.5">
               <h2 className="text-xs font-black text-slate-900">
                 <span className="mr-1.5 text-red-600">04</span>Forma de Pago
@@ -274,7 +276,7 @@ export function QuotePdfPreview({
             </div>
           </section>
 
-          <section className="mt-4">
+          <section className="kappa-nobreak">
             <div className="mb-1.5 border-b border-red-600 pb-0.5">
               <h2 className="text-xs font-black text-slate-900">
                 <span className="mr-1.5 text-red-600">05</span>Resumen
@@ -301,7 +303,7 @@ export function QuotePdfPreview({
             </div>
           </section>
 
-          <section className="mt-4">
+          <section className="kappa-nobreak">
             <div className="mb-1.5 flex items-baseline justify-between border-b border-red-600 pb-0.5">
               <h2 className="text-xs font-black text-slate-900">
                 <span className="mr-1.5 text-red-600">06</span>Por qué Kappa
@@ -321,7 +323,7 @@ export function QuotePdfPreview({
       </div>
 
       {/* Pie de página */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-300 pt-2 text-[10px] text-slate-700">
+      <div className="kappa-nobreak mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-300 pt-2 text-[10px] text-slate-700">
         <span>
           <strong className="text-red-600">GARANTÍA:</strong> 1 año en estructura y mano de obra.
         </span>
