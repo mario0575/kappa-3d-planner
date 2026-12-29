@@ -1,0 +1,318 @@
+import {
+  RENT2OWN_BASE_TRAILER_USD,
+  RENT2OWN_FINANCEABLE_EQUIPMENT_USD,
+  RENT2OWN_TABLE,
+  QuoteCalculationResult,
+  TrailerKind,
+  formatMoneyUsd,
+} from "../lib/kappa-quote";
+
+interface Rent2OwnSheetModalProps {
+  open: boolean;
+  onClose: () => void;
+  lengthFt: number;
+  trailerKind: TrailerKind;
+  sinkInches: 63 | 74 | 92;
+  equipmentCounts: Record<string, number>;
+  hasGasEquipment: boolean;
+  quote: QuoteCalculationResult;
+}
+
+const BASE_ROWS = [
+  { ft: 10, label: "Trailer 10' (1 Axle 6000 lbs)" },
+  { ft: 12, label: "Trailer 12' (1 Axle 6000 lbs)" },
+  { ft: 14, label: "Trailer 14' (1 Axle 6000 lbs)" },
+  { ft: 16, label: "Trailer 16' (2 Axle 12,000 lbs)" },
+  { ft: 20, label: "Trailer 20' (2 Axle 12,000 lbs) (2 Windows)" },
+];
+
+const EQUIP_ROWS = [
+  { key: "mesa_fria_kms29", label: "6' Window Prep table" },
+  { key: "plancha_2ft", label: "2' Griddle" },
+  { key: "plancha_3ft", label: "3' Griddle" },
+  { key: "plancha_4ft", label: "4' Griddle" },
+  { key: "asador_2ft", label: "2' Charbroiler" },
+  { key: "asador_3ft", label: "3' Charbroiler" },
+  { key: "estufa_2q", label: "1' Double Burner" },
+  { key: "freidora_40lb", label: "40 lbs Fryer w/ double basket NO WARRANTY" },
+  { key: "refrigerador_1p", label: "1 Door Refrigerator" },
+  { key: "mesa_fria_48", label: "12 Pan Refrigerator" },
+  { key: "congelador_1p", label: "1 Door Commercial freezer" },
+  { key: "congelador_cofre_7ft", label: "Chest Freezer" },
+  { key: "gps", label: "GPS" },
+];
+
+export function Rent2OwnSheetModal({
+  open,
+  onClose,
+  lengthFt,
+  trailerKind,
+  sinkInches,
+  equipmentCounts,
+  hasGasEquipment,
+  quote,
+}: Rent2OwnSheetModalProps) {
+  if (!open) return null;
+
+  const isKitchen = trailerKind === "kitchen";
+  const hoodCost = lengthFt >= 20 ? 400 : lengthFt >= 16 ? 350 : 300;
+  const sink64Qty = sinkInches !== 92 ? 1 : 0;
+  const sink94Qty = sinkInches === 92 ? 1 : 0;
+  const propaneCageQty = isKitchen ? 2 : 0;
+  const genCageQty = 1;
+  const gpsQty = 1;
+  const fireQty = isKitchen && hasGasEquipment ? 1 : 0;
+
+  const extrasSubtotal =
+    sink64Qty * 1200 +
+    sink94Qty * 1300 +
+    100 +
+    hoodCost +
+    propaneCageQty * 75 +
+    genCageQty * 75;
+
+  const equipSubtotal =
+    gpsQty * 250 +
+    EQUIP_ROWS.reduce((acc, r) => {
+      if (r.key === "gps") return acc;
+      return acc + (equipmentCounts[r.key] ?? 0) * (RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0);
+    }, 0);
+
+  const baseSubtotal = RENT2OWN_BASE_TRAILER_USD[lengthFt] ?? 0;
+  const fireSubtotal = fireQty * 2000;
+  const grossTotal = baseSubtotal + extrasSubtotal + equipSubtotal + fireSubtotal;
+  const stateAdj = quote.rent2OwnStateAdjustmentUsd;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 print:static print:bg-white print:p-0">
+      <div className="flex max-h-[95vh] w-full max-w-[1180px] flex-col overflow-hidden rounded border border-slate-400 bg-white text-[10px] text-slate-900 shadow-2xl print:max-h-none print:shadow-none">
+        <div className="flex items-center justify-between bg-[#0f172a] px-4 py-2 text-white print:hidden">
+          <span className="text-xs font-extrabold tracking-wide">
+            RENT 2 OWN — FORMATO FINANCIERA ({quote.stateRule.name.toUpperCase()} · {lengthFt}')
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="rounded bg-amber-400 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-amber-300"
+            >
+              Imprimir / PDF
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded bg-red-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-red-700"
+            >
+              Cerrar ✕
+            </button>
+          </div>
+        </div>
+
+        <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[540px_1fr]">
+          {/* COLUMNA IZQUIERDA: TABLA DE APROBACIÓN */}
+          <div className="flex border border-slate-400">
+            <div className="flex w-20 shrink-0 flex-col justify-between border-r border-slate-400 text-center font-bold">
+              <div className="flex flex-1 items-center justify-center bg-[#f39c9e] px-1">
+                <span>No Credit or 300–599 credit score</span>
+              </div>
+              <div className="flex h-36 items-center justify-center bg-[#8fd19e] px-1">
+                <span>600 or more</span>
+              </div>
+            </div>
+
+            <table className="w-full border-collapse font-mono text-[9.5px]">
+              <thead>
+                <tr className="border-b border-slate-500 bg-slate-100 text-[9px] font-black">
+                  <th className="px-1 py-1 text-left">Approved Amount</th>
+                  <th className="px-1 py-1 text-right">104 Week</th>
+                  <th className="px-1 py-1 text-right">156 Week</th>
+                  <th className="px-1 py-1 text-right">208 Weeks</th>
+                  <th className="px-1 py-1 text-right">Cash Price</th>
+                </tr>
+              </thead>
+              <tbody>
+                {RENT2OWN_TABLE.map((row) => {
+                  const active = quote.rent2OwnRow?.approvedAmount === row.approvedAmount;
+                  const approxCash = Math.round(row.approvedAmount * 1.375);
+                  return (
+                    <tr
+                      key={row.approvedAmount}
+                      className={`border-b border-slate-200 ${
+                        active ? "bg-yellow-300 font-black" : ""
+                      }`}
+                    >
+                      <td className="px-1 py-[1.5px]">{formatMoneyUsd(row.approvedAmount)}</td>
+                      <td className="px-1 py-[1.5px] text-right">${row.wk104}</td>
+                      <td className={`px-1 py-[1.5px] text-right ${active ? "bg-yellow-400" : ""}`}>
+                        ${row.wk156}
+                      </td>
+                      <td className="px-1 py-[1.5px] text-right">${row.wk208}</td>
+                      <td className="px-1 py-[1.5px] text-right">{formatMoneyUsd(approxCash)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* COLUMNA DERECHA: HOJA DE SELECCIÓN */}
+          <div className="space-y-2 font-mono text-[9.5px]">
+            {/* BASE */}
+            <table className="w-full border-collapse border border-slate-500">
+              <thead>
+                <tr className="bg-[#0b1736] text-white">
+                  <th className="w-10 border border-slate-500 px-1 py-1">Qty</th>
+                  <th className="border border-slate-500 px-2 py-1 text-left">TRAILERS BASE</th>
+                  <th className="w-24 border border-slate-500 px-1.5 py-1 text-right">Total</th>
+                  <th className="w-24 border border-slate-500 px-1.5 py-1 text-right">Selected</th>
+                </tr>
+              </thead>
+              <tbody>
+                {BASE_ROWS.map((r) => {
+                  const selected = r.ft === lengthFt;
+                  const unit = RENT2OWN_BASE_TRAILER_USD[r.ft] ?? 0;
+                  return (
+                    <tr key={r.ft} className={selected ? "bg-[#8fb3e8] font-bold" : ""}>
+                      <td className="border border-slate-300 px-1 py-0.5 text-center">{selected ? 1 : ""}</td>
+                      <td className="border border-slate-300 px-2 py-0.5">{r.label}</td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(unit)}</td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                        {selected ? formatMoneyUsd(unit) : "$0.00"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            {/* EXTRAS INSTALADOS */}
+            <table className="w-full border-collapse border border-slate-500">
+              <thead>
+                <tr className="bg-[#0b1736] text-white">
+                  <th className="w-10 border border-slate-500 px-1 py-1">Qty</th>
+                  <th className="border border-slate-500 px-2 py-1 text-left">EXTRAS</th>
+                  <th className="w-24 border border-slate-500 px-1.5 py-1 text-right">Cost</th>
+                  <th className="w-24 border border-slate-500 px-1.5 py-1 text-right">Selected</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="border border-slate-300 px-1 py-0.5 text-center">{sink64Qty || ""}</td>
+                  <td className="border border-slate-300 px-2 py-0.5">Complete Sink Package 64"</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$1,200.00</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(sink64Qty * 1200)}</td>
+                </tr>
+                <tr>
+                  <td className="border border-slate-300 px-1 py-0.5 text-center">{sink94Qty || ""}</td>
+                  <td className="border border-slate-300 px-2 py-0.5">Complete Sink Package 94"</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$1,300.00</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(sink94Qty * 1300)}</td>
+                </tr>
+                <tr>
+                  <td className="border border-slate-300 px-1 py-0.5 text-center">1</td>
+                  <td className="border border-slate-300 px-2 py-0.5">Backsplash Stainless Steel 4 x 8</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$100.00</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$100.00</td>
+                </tr>
+                {[6, 8, 10].map((hoodFt) => {
+                  const active = (hoodFt === 10 && lengthFt >= 20) || (hoodFt === 8 && lengthFt >= 16 && lengthFt < 20) || (hoodFt === 6 && lengthFt < 16);
+                  const cost = hoodFt === 10 ? 400 : hoodFt === 8 ? 350 : 300;
+                  return (
+                    <tr key={hoodFt} className={active ? "bg-slate-100 font-semibold" : ""}>
+                      <td className="border border-slate-300 px-1 py-0.5 text-center">{active ? 1 : ""}</td>
+                      <td className="border border-slate-300 px-2 py-0.5">{hoodFt}' hood</td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(cost)}</td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">{active ? formatMoneyUsd(cost) : "$0.00"}</td>
+                    </tr>
+                  );
+                })}
+                <tr>
+                  <td className="border border-slate-300 px-1 py-0.5 text-center">{propaneCageQty || ""}</td>
+                  <td className="border border-slate-300 px-2 py-0.5">Propane Cage 100 lbs</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$75.00</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(propaneCageQty * 75)}</td>
+                </tr>
+                <tr>
+                  <td className="border border-slate-300 px-1 py-0.5 text-center">{genCageQty}</td>
+                  <td className="border border-slate-300 px-2 py-0.5">Generator Cage</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$75.00</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(genCageQty * 75)}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            {/* EQUIPMENT */}
+            <table className="w-full border-collapse border border-slate-500">
+              <thead>
+                <tr className="bg-[#0b1736] text-white">
+                  <th className="w-10 border border-slate-500 px-1 py-1">Qty</th>
+                  <th className="border border-slate-500 px-2 py-1 text-left">EQUIPMENT</th>
+                  <th className="w-24 border border-slate-500 px-1.5 py-1 text-right">Cost</th>
+                  <th className="w-24 border border-slate-500 px-1.5 py-1 text-right">Selected</th>
+                </tr>
+              </thead>
+              <tbody>
+                {EQUIP_ROWS.map((r) => {
+                  const qty = r.key === "gps" ? gpsQty : (equipmentCounts[r.key] ?? 0);
+                  const unit = RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0;
+                  return (
+                    <tr key={r.key} className={qty > 0 ? "bg-slate-100 font-semibold" : ""}>
+                      <td className="border border-slate-300 px-1 py-0.5 text-center">{qty || ""}</td>
+                      <td className="border border-slate-300 px-2 py-0.5">{r.label}</td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(unit)}</td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(qty * unit)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            {/* FIRE SUPPRESSION + TOTALES */}
+            <table className="w-full border-collapse border border-slate-500">
+              <thead>
+                <tr className="bg-[#0b1736] text-white">
+                  <th className="w-10 border border-slate-500 px-1 py-1">Qty</th>
+                  <th className="border border-slate-500 px-2 py-1 text-left">EXTRAS</th>
+                  <th className="w-24 border border-slate-500 px-1.5 py-1 text-right">Cost</th>
+                  <th className="w-24 border border-slate-500 px-1.5 py-1 text-right">Selected</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="border border-slate-300 px-1 py-0.5 text-center">{fireQty || ""}</td>
+                  <td className="border border-slate-300 px-2 py-0.5">Fire Suppression System</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$2,000.00</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(fireSubtotal)}</td>
+                </tr>
+                <tr className="font-bold">
+                  <td colSpan={3} className="border border-slate-300 px-2 py-1 text-right">TOTAL</td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-right">{formatMoneyUsd(grossTotal)}</td>
+                </tr>
+                <tr className="font-bold text-slate-700">
+                  <td colSpan={3} className="border border-slate-300 px-2 py-1 text-right">
+                    STATE ADJUSTMENT ({quote.stateRule.name.toUpperCase()})
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-right">
+                    {stateAdj < 0 ? `-${formatMoneyUsd(Math.abs(stateAdj))}` : "$0.00"}
+                  </td>
+                </tr>
+                <tr className="bg-[#ffff00] font-black">
+                  <td colSpan={3} className="border border-slate-600 px-2 py-1">FINANCED AMOUNT</td>
+                  <td className="border border-slate-600 px-1.5 py-1 text-right">{formatMoneyUsd(quote.financedAmount)}</td>
+                </tr>
+                <tr className="bg-[#ffa500] font-black">
+                  <td colSpan={3} className="border border-slate-600 px-2 py-1">FOOD TRAILER PRICE</td>
+                  <td className="border border-slate-600 px-1.5 py-1 text-right">{formatMoneyUsd(quote.totalCash)}</td>
+                </tr>
+                <tr className="bg-[#b7e1cd] font-black">
+                  <td colSpan={3} className="border border-slate-600 px-2 py-1">DOWN PAYMENT</td>
+                  <td className="border border-slate-600 px-1.5 py-1 text-right">{formatMoneyUsd(quote.downPaymentUsd)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
