@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import {
   RENT2OWN_BASE_TRAILER_USD,
@@ -10,6 +11,8 @@ import {
   formatWholeUsd,
 } from "../lib/kappa-quote";
 
+export type Rent2OwnTermWeeks = 104 | 156 | 208;
+
 interface Rent2OwnSheetModalProps {
   open: boolean;
   onClose: () => void;
@@ -20,6 +23,8 @@ interface Rent2OwnSheetModalProps {
   hasGasEquipment: boolean;
   quote: QuoteCalculationResult;
   windowCount?: number;
+  termWeeks?: Rent2OwnTermWeeks;
+  onTermWeeksChange?: (weeks: Rent2OwnTermWeeks) => void;
 }
 
 const BASE_ROWS = [
@@ -56,7 +61,17 @@ export function Rent2OwnSheetModal({
   hasGasEquipment,
   quote,
   windowCount = 1,
+  termWeeks: controlledTermWeeks,
+  onTermWeeksChange,
 }: Rent2OwnSheetModalProps) {
+  const [internalTermWeeks, setInternalTermWeeks] = useState<Rent2OwnTermWeeks>(156);
+  const termWeeks = controlledTermWeeks ?? internalTermWeeks;
+
+  const handleTermChange = (weeks: Rent2OwnTermWeeks) => {
+    setInternalTermWeeks(weeks);
+    onTermWeeksChange?.(weeks);
+  };
+
   if (!open || typeof document === "undefined") return null;
 
   const isKitchen = trailerKind === "kitchen";
@@ -99,6 +114,13 @@ export function Rent2OwnSheetModal({
   const sheetDownPayment = Math.max(0, quote.totalCash - sheetFinancedAmount);
   const activeRent2OwnRow = findNextRent2OwnRow(sheetFinancedAmount);
 
+  const selectedWeekly =
+    termWeeks === 104
+      ? activeRent2OwnRow.wk104
+      : termWeeks === 208
+        ? activeRent2OwnRow.wk208
+        : activeRent2OwnRow.wk156;
+
   return createPortal(
     <div
       id="rent2own-print-root"
@@ -114,6 +136,8 @@ export function Rent2OwnSheetModal({
             padding: 0 !important;
             background: #ffffff !important;
             overflow: hidden !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           body > *:not(#rent2own-print-root) {
             display: none !important;
@@ -148,10 +172,30 @@ export function Rent2OwnSheetModal({
         id="rent2own-sheet-card"
         className="flex max-h-[95vh] w-full max-w-[1180px] flex-col overflow-hidden rounded border border-slate-400 bg-white text-[10px] text-slate-900 shadow-2xl"
       >
-        <div className="flex items-center justify-between bg-[#0b1736] px-4 py-2 text-white print:hidden">
-          <span className="text-xs font-extrabold tracking-wide">
-            RENT 2 OWN — {quote.stateRule.name.toUpperCase()} · {lengthFt}'
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0b1736] px-4 py-2 text-white print:hidden">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-xs font-extrabold tracking-wide">
+              RENT 2 OWN — {quote.stateRule.name.toUpperCase()} · {lengthFt}'
+            </span>
+
+            <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-200">
+              <span>Plazo:</span>
+              <select
+                value={termWeeks}
+                onChange={(e) => handleTermChange(Number(e.target.value) as Rent2OwnTermWeeks)}
+                className="rounded border border-slate-500 bg-slate-900 px-2 py-1 text-[11px] font-extrabold text-[#ffff00] focus:outline-none"
+              >
+                <option value={104}>2 años (104 sem)</option>
+                <option value={156}>3 años (156 sem)</option>
+                <option value={208}>4 años (208 sem)</option>
+              </select>
+            </label>
+
+            <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[11px] font-bold text-[#ffff00]">
+              {formatWholeUsd(activeRent2OwnRow.approvedAmount)} · ${selectedWeekly}/sem
+            </span>
+          </div>
+
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -204,15 +248,27 @@ export function Rent2OwnSheetModal({
                       className={`border-b border-slate-200 ${active ? "font-black" : ""}`}
                     >
                       <td className="px-1 py-[1.5px]">{formatWholeUsd(row.approvedAmount)}</td>
-                      <td className="px-1 py-[1.5px] text-right">${row.wk104}</td>
                       <td
                         className={`px-1 py-[1.5px] text-right ${
-                          active ? "bg-[#ffff00] font-black" : ""
+                          active && termWeeks === 104 ? "bg-[#ffff00] font-black" : ""
+                        }`}
+                      >
+                        ${row.wk104}
+                      </td>
+                      <td
+                        className={`px-1 py-[1.5px] text-right ${
+                          active && termWeeks === 156 ? "bg-[#ffff00] font-black" : ""
                         }`}
                       >
                         ${row.wk156}
                       </td>
-                      <td className="px-1 py-[1.5px] text-right">${row.wk208}</td>
+                      <td
+                        className={`px-1 py-[1.5px] text-right ${
+                          active && termWeeks === 208 ? "bg-[#ffff00] font-black" : ""
+                        }`}
+                      >
+                        ${row.wk208}
+                      </td>
                       <td className="px-1 py-[1.5px] text-right">{formatWholeUsd(row.cashPrice)}</td>
                     </tr>
                   );
