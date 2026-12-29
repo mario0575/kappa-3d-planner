@@ -75,7 +75,11 @@ export function Rent2OwnSheetModal({
     gpsQty * 250 +
     EQUIP_ROWS.reduce((acc, r) => {
       if (r.key === "gps") return acc;
-      return acc + (equipmentCounts[r.key] ?? 0) * (RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0);
+      return (
+        acc +
+        (equipmentCounts[r.key] ?? 0) *
+          (RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0)
+      );
     }, 0);
 
   const baseSubtotal = RENT2OWN_BASE_TRAILER_USD[lengthFt] ?? 0;
@@ -86,15 +90,15 @@ export function Rent2OwnSheetModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 print:static print:bg-white print:p-0">
       <div className="flex max-h-[95vh] w-full max-w-[1180px] flex-col overflow-hidden rounded border border-slate-400 bg-white text-[10px] text-slate-900 shadow-2xl print:max-h-none print:shadow-none">
-        <div className="flex items-center justify-between bg-[#0f172a] px-4 py-2 text-white print:hidden">
+        <div className="flex items-center justify-between bg-[#0b1736] px-4 py-2 text-white print:hidden">
           <span className="text-xs font-extrabold tracking-wide">
-            RENT 2 OWN — FORMATO FINANCIERA ({quote.stateRule.name.toUpperCase()} · {lengthFt}')
+            RENT 2 OWN — {quote.stateRule.name.toUpperCase()} · {lengthFt}'
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="rounded bg-amber-400 px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-amber-300"
+              className="rounded bg-[#ffff00] px-3 py-1 text-[11px] font-black text-slate-950 hover:bg-yellow-300"
             >
               Imprimir / PDF
             </button>
@@ -109,9 +113,9 @@ export function Rent2OwnSheetModal({
         </div>
 
         <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[540px_1fr]">
-          {/* COLUMNA IZQUIERDA: TABLA DE APROBACIÓN */}
-          <div className="flex border border-slate-400">
-            <div className="flex w-20 shrink-0 flex-col justify-between border-r border-slate-400 text-center font-bold">
+          {/* TABLA IZQUIERDA (FORMATO FINANCIERA) */}
+          <div className="flex border border-slate-500">
+            <div className="flex w-20 shrink-0 flex-col justify-between border-r border-slate-500 text-center font-bold">
               <div className="flex flex-1 items-center justify-center bg-[#f39c9e] px-1">
                 <span>No Credit or 300–599 credit score</span>
               </div>
@@ -137,13 +141,15 @@ export function Rent2OwnSheetModal({
                   return (
                     <tr
                       key={row.approvedAmount}
-                      className={`border-b border-slate-200 ${
-                        active ? "bg-yellow-300 font-black" : ""
-                      }`}
+                      className={`border-b border-slate-200 ${active ? "font-black" : ""}`}
                     >
                       <td className="px-1 py-[1.5px]">{formatMoneyUsd(row.approvedAmount)}</td>
                       <td className="px-1 py-[1.5px] text-right">${row.wk104}</td>
-                      <td className={`px-1 py-[1.5px] text-right ${active ? "bg-yellow-400" : ""}`}>
+                      <td
+                        className={`px-1 py-[1.5px] text-right ${
+                          active ? "bg-[#ffff00] font-black" : ""
+                        }`}
+                      >
                         ${row.wk156}
                       </td>
                       <td className="px-1 py-[1.5px] text-right">${row.wk208}</td>
@@ -155,9 +161,8 @@ export function Rent2OwnSheetModal({
             </table>
           </div>
 
-          {/* COLUMNA DERECHA: HOJA DE SELECCIÓN */}
+          {/* HOJA DERECHA (FORMATO FINANCIERA) */}
           <div className="space-y-2 font-mono text-[9.5px]">
-            {/* BASE */}
             <table className="w-full border-collapse border border-slate-500">
               <thead>
                 <tr className="bg-[#0b1736] text-white">
@@ -173,9 +178,13 @@ export function Rent2OwnSheetModal({
                   const unit = RENT2OWN_BASE_TRAILER_USD[r.ft] ?? 0;
                   return (
                     <tr key={r.ft} className={selected ? "bg-[#8fb3e8] font-bold" : ""}>
-                      <td className="border border-slate-300 px-1 py-0.5 text-center">{selected ? 1 : ""}</td>
+                      <td className="border border-slate-300 px-1 py-0.5 text-center">
+                        {selected ? 1 : ""}
+                      </td>
                       <td className="border border-slate-300 px-2 py-0.5">{r.label}</td>
-                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(unit)}</td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                        {formatMoneyUsd(unit)}
+                      </td>
                       <td className="border border-slate-300 px-1.5 py-0.5 text-right">
                         {selected ? formatMoneyUsd(unit) : "$0.00"}
                       </td>
@@ -185,7 +194,6 @@ export function Rent2OwnSheetModal({
               </tbody>
             </table>
 
-            {/* EXTRAS INSTALADOS */}
             <table className="w-full border-collapse border border-slate-500">
               <thead>
                 <tr className="bg-[#0b1736] text-white">
@@ -200,13 +208,17 @@ export function Rent2OwnSheetModal({
                   <td className="border border-slate-300 px-1 py-0.5 text-center">{sink64Qty || ""}</td>
                   <td className="border border-slate-300 px-2 py-0.5">Complete Sink Package 64"</td>
                   <td className="border border-slate-300 px-1.5 py-0.5 text-right">$1,200.00</td>
-                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(sink64Qty * 1200)}</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                    {formatMoneyUsd(sink64Qty * 1200)}
+                  </td>
                 </tr>
                 <tr>
                   <td className="border border-slate-300 px-1 py-0.5 text-center">{sink94Qty || ""}</td>
                   <td className="border border-slate-300 px-2 py-0.5">Complete Sink Package 94"</td>
                   <td className="border border-slate-300 px-1.5 py-0.5 text-right">$1,300.00</td>
-                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(sink94Qty * 1300)}</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                    {formatMoneyUsd(sink94Qty * 1300)}
+                  </td>
                 </tr>
                 <tr>
                   <td className="border border-slate-300 px-1 py-0.5 text-center">1</td>
@@ -215,33 +227,47 @@ export function Rent2OwnSheetModal({
                   <td className="border border-slate-300 px-1.5 py-0.5 text-right">$100.00</td>
                 </tr>
                 {[6, 8, 10].map((hoodFt) => {
-                  const active = (hoodFt === 10 && lengthFt >= 20) || (hoodFt === 8 && lengthFt >= 16 && lengthFt < 20) || (hoodFt === 6 && lengthFt < 16);
+                  const active =
+                    (hoodFt === 10 && lengthFt >= 20) ||
+                    (hoodFt === 8 && lengthFt >= 16 && lengthFt < 20) ||
+                    (hoodFt === 6 && lengthFt < 16);
                   const cost = hoodFt === 10 ? 400 : hoodFt === 8 ? 350 : 300;
                   return (
                     <tr key={hoodFt} className={active ? "bg-slate-100 font-semibold" : ""}>
-                      <td className="border border-slate-300 px-1 py-0.5 text-center">{active ? 1 : ""}</td>
+                      <td className="border border-slate-300 px-1 py-0.5 text-center">
+                        {active ? 1 : ""}
+                      </td>
                       <td className="border border-slate-300 px-2 py-0.5">{hoodFt}' hood</td>
-                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(cost)}</td>
-                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">{active ? formatMoneyUsd(cost) : "$0.00"}</td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                        {formatMoneyUsd(cost)}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                        {active ? formatMoneyUsd(cost) : "$0.00"}
+                      </td>
                     </tr>
                   );
                 })}
                 <tr>
-                  <td className="border border-slate-300 px-1 py-0.5 text-center">{propaneCageQty || ""}</td>
+                  <td className="border border-slate-300 px-1 py-0.5 text-center">
+                    {propaneCageQty || ""}
+                  </td>
                   <td className="border border-slate-300 px-2 py-0.5">Propane Cage 100 lbs</td>
                   <td className="border border-slate-300 px-1.5 py-0.5 text-right">$75.00</td>
-                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(propaneCageQty * 75)}</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                    {formatMoneyUsd(propaneCageQty * 75)}
+                  </td>
                 </tr>
                 <tr>
                   <td className="border border-slate-300 px-1 py-0.5 text-center">{genCageQty}</td>
                   <td className="border border-slate-300 px-2 py-0.5">Generator Cage</td>
                   <td className="border border-slate-300 px-1.5 py-0.5 text-right">$75.00</td>
-                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(genCageQty * 75)}</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                    {formatMoneyUsd(genCageQty * 75)}
+                  </td>
                 </tr>
               </tbody>
             </table>
 
-            {/* EQUIPMENT */}
             <table className="w-full border-collapse border border-slate-500">
               <thead>
                 <tr className="bg-[#0b1736] text-white">
@@ -259,15 +285,18 @@ export function Rent2OwnSheetModal({
                     <tr key={r.key} className={qty > 0 ? "bg-slate-100 font-semibold" : ""}>
                       <td className="border border-slate-300 px-1 py-0.5 text-center">{qty || ""}</td>
                       <td className="border border-slate-300 px-2 py-0.5">{r.label}</td>
-                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(unit)}</td>
-                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(qty * unit)}</td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                        {formatMoneyUsd(unit)}
+                      </td>
+                      <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                        {formatMoneyUsd(qty * unit)}
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
 
-            {/* FIRE SUPPRESSION + TOTALES */}
             <table className="w-full border-collapse border border-slate-500">
               <thead>
                 <tr className="bg-[#0b1736] text-white">
@@ -282,11 +311,17 @@ export function Rent2OwnSheetModal({
                   <td className="border border-slate-300 px-1 py-0.5 text-center">{fireQty || ""}</td>
                   <td className="border border-slate-300 px-2 py-0.5">Fire Suppression System</td>
                   <td className="border border-slate-300 px-1.5 py-0.5 text-right">$2,000.00</td>
-                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">{formatMoneyUsd(fireSubtotal)}</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">
+                    {formatMoneyUsd(fireSubtotal)}
+                  </td>
                 </tr>
                 <tr className="font-bold">
-                  <td colSpan={3} className="border border-slate-300 px-2 py-1 text-right">TOTAL</td>
-                  <td className="border border-slate-300 px-1.5 py-1 text-right">{formatMoneyUsd(grossTotal)}</td>
+                  <td colSpan={3} className="border border-slate-300 px-2 py-1 text-right">
+                    TOTAL
+                  </td>
+                  <td className="border border-slate-300 px-1.5 py-1 text-right">
+                    {formatMoneyUsd(grossTotal)}
+                  </td>
                 </tr>
                 <tr className="font-bold text-slate-700">
                   <td colSpan={3} className="border border-slate-300 px-2 py-1 text-right">
@@ -297,16 +332,28 @@ export function Rent2OwnSheetModal({
                   </td>
                 </tr>
                 <tr className="bg-[#ffff00] font-black">
-                  <td colSpan={3} className="border border-slate-600 px-2 py-1">FINANCED AMOUNT</td>
-                  <td className="border border-slate-600 px-1.5 py-1 text-right">{formatMoneyUsd(quote.financedAmount)}</td>
+                  <td colSpan={3} className="border border-slate-600 px-2 py-1">
+                    FINANCED AMOUNT
+                  </td>
+                  <td className="border border-slate-600 px-1.5 py-1 text-right">
+                    {formatMoneyUsd(quote.financedAmount)}
+                  </td>
                 </tr>
                 <tr className="bg-[#ffa500] font-black">
-                  <td colSpan={3} className="border border-slate-600 px-2 py-1">FOOD TRAILER PRICE</td>
-                  <td className="border border-slate-600 px-1.5 py-1 text-right">{formatMoneyUsd(quote.totalCash)}</td>
+                  <td colSpan={3} className="border border-slate-600 px-2 py-1">
+                    FOOD TRAILER PRICE
+                  </td>
+                  <td className="border border-slate-600 px-1.5 py-1 text-right">
+                    {formatMoneyUsd(quote.totalCash)}
+                  </td>
                 </tr>
                 <tr className="bg-[#b7e1cd] font-black">
-                  <td colSpan={3} className="border border-slate-600 px-2 py-1">DOWN PAYMENT</td>
-                  <td className="border border-slate-600 px-1.5 py-1 text-right">{formatMoneyUsd(quote.downPaymentUsd)}</td>
+                  <td colSpan={3} className="border border-slate-600 px-2 py-1">
+                    DOWN PAYMENT
+                  </td>
+                  <td className="border border-slate-600 px-1.5 py-1 text-right">
+                    {formatMoneyUsd(quote.downPaymentUsd)}
+                  </td>
                 </tr>
               </tbody>
             </table>
