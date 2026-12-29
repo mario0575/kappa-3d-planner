@@ -16,6 +16,13 @@ import {
   saveShared3DQuote,
   type Shared3DQuoteRecord,
 } from "../lib/share-3d";
+import { COPY, type Lang } from "../lib/i18n";
+import {
+  deleteSavedQuote,
+  listSavedQuotes,
+  saveQuoteRecord,
+  type SavedQuoteRecord,
+} from "../lib/saved-quotes";
 import { QuoteStep, QuoteStepperPanel } from "./QuoteStepperPanel";
 import { QuoteLineItem, QuotePdfPreview } from "./QuotePdfPreview";
 
@@ -437,6 +444,13 @@ export function TrailerPlanner() {
   const [shared3DError, setShared3DError] = useState<string | null>(null);
   const [isSavingShare3D, setIsSavingShare3D] = useState<boolean>(false);
 
+  const [lang, setLang] = useState<Lang>("es");
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [savedQuotes, setSavedQuotes] = useState<SavedQuoteRecord[]>([]);
+  const [showSavedModal, setShowSavedModal] = useState<boolean>(false);
+  const [isSavingQuote, setIsSavingQuote] = useState<boolean>(false);
+  const [savedQuoteOk, setSavedQuoteOk] = useState<boolean>(false);
+
   const [step, setStep] = useState<QuoteStep>(1);
   const [step5View, setStep5View] = useState<"pdf" | "3d">("pdf");
   const [stateCode, setStateCode] = useState<string>("TX");
@@ -456,6 +470,9 @@ export function TrailerPlanner() {
   const [showRent2OwnModal, setShowRent2OwnModal] = useState<boolean>(false);
   const [share3DUrl, setShare3DUrl] = useState<string | null>(null);
   const [copiedShare3D, setCopiedShare3D] = useState<boolean>(false);
+
+  const t = COPY[lang];
+  const isLight = theme === "light";
 
   const [porch] = useState<PorchConfig>({
     enabled: false,
@@ -477,6 +494,10 @@ export function TrailerPlanner() {
   ]);
   const [selectedWindowId, setSelectedWindowId] = useState<string>("win-1");
   const boardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    listSavedQuotes().then(setSavedQuotes).catch(() => {});
+  }, []);
 
   useEffect(() => {
     const shareId = extractShortShareId();
@@ -743,6 +764,87 @@ export function TrailerPlanner() {
   const activeWindowRaw = windows.find((w) => w.id === selectedWindowId) ?? windows[0] ?? null;
   const activeWindow = activeWindowRaw ? normalizeWindow(activeWindowRaw) : null;
 
+  async function handleSaveQuote() {
+    if (isSavingQuote) return;
+    setIsSavingQuote(true);
+    try {
+      const rec = await saveQuoteRecord({
+        client_name: clientName.trim() || `${length}ft ${quote.stateRule.name}`,
+        client_phone: clientPhone.trim(),
+        state_code: stateCode,
+        trailer_type: trailerType,
+        length_ft: length,
+        sink_inches: sinkInches,
+        payment_mode: paymentMode,
+        total_cash: quote.totalCash,
+        payload: {
+          stateCode,
+          trailerType,
+          length,
+          sinkInches,
+          promo,
+          sellerDiscountUsd,
+          hiddenCostUsd,
+          miles,
+          paymentMode,
+          customDownPayment,
+          clientName,
+          clientPhone,
+          windows,
+          items,
+        },
+      });
+      setSavedQuotes((prev) => [rec, ...prev.filter((q) => q.id !== rec.id)]);
+      setSavedQuoteOk(true);
+      setTimeout(() => setSavedQuoteOk(false), 2500);
+    } finally {
+      setIsSavingQuote(false);
+    }
+  }
+
+  function handleLoadQuote(rec: SavedQuoteRecord) {
+    const p = rec.payload;
+    setStateCode(p.stateCode || rec.state_code);
+    setTrailerType(p.trailerType || rec.trailer_type);
+    setLength(p.length || rec.length_ft);
+    setSinkInches(p.sinkInches || (rec.sink_inches as 63 | 74 | 92));
+    setPromo((p.promo as PromoId) || "none");
+    setSellerDiscountUsd(p.sellerDiscountUsd || 0);
+    setHiddenCostUsd(p.hiddenCostUsd || 0);
+    setMiles(p.miles || 0);
+    setPaymentMode(p.paymentMode || rec.payment_mode);
+    setCustomDownPayment(p.customDownPayment);
+    setClientName(p.clientName || rec.client_name);
+    setClientPhone(p.clientPhone || rec.client_phone || "");
+    if (Array.isArray(p.windows) && p.windows.length) setWindows(p.windows as WindowPlacement[]);
+    if (Array.isArray(p.items) && p.items.length) setItems(p.items as Equipment[]);
+    setShare3DUrl(null);
+    setShowSavedModal(false);
+    setStep(5);
+    setStep5View("pdf");
+  }
+
+  function handleResetQuote() {
+    if (!window.confirm(t.resetConfirm)) return;
+    setStep(1);
+    setStep5View("pdf");
+    setStateCode("TX");
+    setTrailerType("kitchen");
+    setLength(16);
+    setSinkInches(92);
+    setPromo("none");
+    setSellerDiscountUsd(0);
+    setHiddenCostUsd(0);
+    setMiles(0);
+    setPaymentMode("cash");
+    setCustomDownPayment(undefined);
+    setClientName("");
+    setClientPhone("");
+    setShare3DUrl(null);
+    setSelectedId(null);
+    setItems(createInitialItems(16, "kitchen"));
+  }
+
   async function handleGenerateShare3D() {
     if (isSavingShare3D) return;
     setIsSavingShare3D(true);
@@ -986,7 +1088,6 @@ export function TrailerPlanner() {
         }}
         className="relative"
       >
-        {/* Cota superior: Largo de la traila */}
         <div
           style={{ left: pdfDimLeft, top: 8, width: boardPxW, height: 24 }}
           className="absolute flex items-center"
@@ -1000,7 +1101,6 @@ export function TrailerPlanner() {
           <div className="h-3.5 w-[2px] bg-slate-700" />
         </div>
 
-        {/* Cota superior: Lanza */}
         <div
           style={{ left: pdfDimLeft + boardPxW, top: 8, width: tonguePxW, height: 24 }}
           className="absolute flex items-center"
@@ -1014,7 +1114,6 @@ export function TrailerPlanner() {
           <div className="h-3.5 w-[2px] bg-slate-500" />
         </div>
 
-        {/* Cota izquierda: Ancho de la traila */}
         <div
           style={{ left: 8, top: pdfDimTop, width: 34, height: boardPxH }}
           className="absolute flex flex-col items-center"
@@ -1031,7 +1130,6 @@ export function TrailerPlanner() {
           <div className="h-[2px] w-3.5 bg-slate-700" />
         </div>
 
-        {/* Cuerpo del plano + lanza */}
         <div
           style={{ left: pdfDimLeft, top: pdfDimTop, width: boardPxW + tonguePxW, height: boardPxH }}
           className="absolute flex"
@@ -1091,10 +1189,7 @@ export function TrailerPlanner() {
                 </div>
               ))}
           </div>
-          <div
-            style={{ width: tonguePxW, height: boardPxH }}
-            className="relative"
-          >
+          <div style={{ width: tonguePxW, height: boardPxH }} className="relative">
             <svg
               width={tonguePxW}
               height={boardPxH}
@@ -1140,7 +1235,6 @@ export function TrailerPlanner() {
           </div>
         </div>
 
-        {/* Cotas inferiores: Ventana(s) de servicio */}
         {windows.map((win) => {
           const norm = normalizeWindow(win);
           return (
@@ -1169,70 +1263,125 @@ export function TrailerPlanner() {
   );
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#0a0b0e] text-zinc-100 print:h-auto print:overflow-visible">
-      <header className="flex shrink-0 items-center justify-between border-b border-zinc-800 bg-[#0f1013] px-6 py-3 print:hidden">
+    <div
+      className={`flex h-screen flex-col overflow-hidden print:h-auto print:overflow-visible ${
+        isLight ? "bg-slate-100 text-slate-900" : "bg-[#0a0b0e] text-zinc-100"
+      }`}
+    >
+      <header
+        className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-6 py-3 print:hidden ${
+          isLight ? "border-slate-200 bg-white text-slate-900" : "border-zinc-800 bg-[#0f1013] text-zinc-100"
+        }`}
+      >
         <div className="flex items-center gap-3">
           <span className="text-lg font-black tracking-tight">
             Kappa<span className="text-red-600">.</span>
           </span>
           <span className="text-[11px] font-bold tracking-widest text-zinc-400">
-            CONFIGURADOR DE TRAILERS · {quote.stateRule.name.toUpperCase()}
+            {t.configurator} · {quote.stateRule.name.toUpperCase()}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+
+        <div className="flex flex-wrap items-center gap-2">
           {quote.rent2OwnEligible && (
             <button
               type="button"
               onClick={() => setShowRent2OwnModal(true)}
               className="rounded-lg border border-red-600/70 bg-red-600/15 px-3 py-1.5 text-xs font-extrabold text-red-400 hover:bg-red-600 hover:text-white"
             >
-              Tabla Rent2Own
+              {t.rent2OwnTable}
             </button>
           )}
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-bold">
+          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white">
             <input
               type="checkbox"
               checked={allowSinkFlush}
               onChange={(e) => setAllowSinkFlush(e.target.checked)}
               className="accent-red-600"
             />
-            Pegar al ras
+            {t.flush}
           </label>
+
           {step < 5 ? (
-            <div className="flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 text-xs font-bold">
+            <div className="flex rounded-lg border border-zinc-700 bg-zinc-950 p-0.5 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setView3D(false)}
                 className={`rounded-md px-3 py-1 ${!view3D ? "bg-white text-black" : "text-zinc-400"}`}
               >
-                2D
+                {t.view2D}
               </button>
               <button
                 type="button"
                 onClick={() => setView3D(true)}
                 className={`rounded-md px-3 py-1 ${view3D ? "bg-white text-black" : "text-zinc-400"}`}
               >
-                3D
+                {t.view3D}
               </button>
             </div>
           ) : (
-            <div className="flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 text-xs font-bold">
+            <div className="flex rounded-lg border border-zinc-700 bg-zinc-950 p-0.5 text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setStep5View("pdf")}
                 className={`rounded-md px-3 py-1 ${step5View === "pdf" ? "bg-white text-black" : "text-zinc-400"}`}
               >
-                Cotización
+                {t.quoteTab}
               </button>
               <button
                 type="button"
                 onClick={() => setStep5View("3d")}
                 className={`rounded-md px-3 py-1 ${step5View === "3d" ? "bg-white text-black" : "text-zinc-400"}`}
               >
-                Vista 3D
+                {t.view3DTab}
               </button>
             </div>
           )}
+
+          <div className="flex rounded-lg border border-zinc-700 bg-zinc-950 p-0.5 text-[11px] font-black">
+            <button
+              type="button"
+              onClick={() => setLang("en")}
+              className={`rounded px-2 py-0.5 ${lang === "en" ? "bg-white text-black" : "text-zinc-400"}`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang("es")}
+              className={`rounded px-2 py-0.5 ${lang === "es" ? "bg-white text-black" : "text-zinc-400"}`}
+            >
+              ES
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+            className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-zinc-800"
+            title="Theme"
+          >
+            {isLight ? "🌙" : "☀️"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              listSavedQuotes().then(setSavedQuotes).catch(() => {});
+              setShowSavedModal(true);
+            }}
+            className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-zinc-800"
+          >
+            {t.savedQuotes} ({savedQuotes.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={handleResetQuote}
+            className="rounded-lg border border-red-600/70 bg-red-600/15 px-3 py-1.5 text-xs font-extrabold text-red-400 hover:bg-red-600 hover:text-white"
+          >
+            {t.reset}
+          </button>
         </div>
       </header>
 
@@ -1275,27 +1424,31 @@ export function TrailerPlanner() {
               }
             />
           ) : (
-            <div className="flex h-full flex-col justify-between rounded-xl border border-zinc-900 bg-[#0b0d11] p-6">
+            <div
+              className={`flex h-full flex-col justify-between rounded-xl border p-6 ${
+                isLight ? "border-slate-200 bg-white" : "border-zinc-900 bg-[#0b0d11]"
+              }`}
+            >
               <div className="flex items-start justify-between">
                 <div>
                   <p className="text-[10px] font-semibold tracking-[0.2em] text-red-500">
-                    — VISTA TÉCNICA
+                    — {lang === "en" ? "TECHNICAL VIEW" : "VISTA TÉCNICA"}
                   </p>
-                  <h2 className="mt-1 font-serif text-2xl italic tracking-tight text-zinc-100">
+                  <h2 className="mt-1 font-serif text-2xl italic tracking-tight">
                     Plano 2D — {length}ft Enclosed Kitchen Ready
                   </h2>
                 </div>
                 <div className="text-right">
                   <p className="text-[9px] font-bold tracking-[0.2em] text-zinc-500">STATE</p>
-                  <p className="text-xs font-extrabold tracking-widest text-zinc-200">
+                  <p className="text-xs font-extrabold tracking-widest">
                     {quote.stateRule.name.toUpperCase()}
                   </p>
                 </div>
               </div>
 
               {selected && (
-                <div className="mx-auto mt-2 flex items-center gap-3 rounded-full border border-zinc-700 bg-zinc-900/95 px-4 py-1.5 text-xs shadow-lg">
-                  <span className="font-semibold text-zinc-200">{selected.name}</span>
+                <div className="mx-auto mt-2 flex items-center gap-3 rounded-full border border-zinc-700 bg-zinc-900/95 px-4 py-1.5 text-xs text-white shadow-lg">
+                  <span className="font-semibold">{selected.name}</span>
                   <span className="text-[11px] text-zinc-400">
                     {Math.round(selected.w * 12)}" × {Math.round(selected.h * 12)}"
                   </span>
@@ -1307,7 +1460,7 @@ export function TrailerPlanner() {
                     }}
                     className="rounded-full bg-red-600 px-2.5 py-0.5 text-[11px] font-bold text-white hover:bg-red-700"
                   >
-                    Eliminar
+                    {t.delete}
                   </button>
                 </div>
               )}
@@ -1367,7 +1520,7 @@ export function TrailerPlanner() {
                                   width: norm.widthFt * CELL,
                                   height: SERVING_COUNTER_DEPTH_FT * CELL,
                                 }}
-                                className={`touch-none absolute flex cursor-grab items-center justify-center border bg-amber-950/40 ${
+                                className={`absolute flex cursor-grab touch-none items-center justify-center border bg-amber-950/40 ${
                                   isWinSelected ? "border-amber-400 ring-1 ring-amber-400/50" : "border-amber-500/60"
                                 }`}
                               >
@@ -1404,7 +1557,7 @@ export function TrailerPlanner() {
                                 key={item.id}
                                 onPointerDown={(e) => startMove(item, e)}
                                 style={{ left: item.x * CELL, top: item.y * CELL, width: item.w * CELL, height: item.h * CELL }}
-                                className={`touch-none absolute flex cursor-grab flex-col items-center justify-center rounded-[3px] border bg-[#1b2738]/95 px-1 text-center transition ${
+                                className={`absolute flex cursor-grab touch-none flex-col items-center justify-center rounded-[3px] border bg-[#1b2738]/95 px-1 text-center transition ${
                                   isSel
                                     ? "z-20 border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.45)]"
                                     : "border-slate-400/70 hover:border-slate-200"
@@ -1423,10 +1576,7 @@ export function TrailerPlanner() {
                       </div>
                     </div>
 
-                    <div
-                      style={{ width: tonguePxW * SCALE, height: boardPxH * SCALE }}
-                      className="relative"
-                    >
+                    <div style={{ width: tonguePxW * SCALE, height: boardPxH * SCALE }} className="relative">
                       <div
                         style={{ width: tonguePxW, height: boardPxH, transform: `scale(${SCALE})`, transformOrigin: "top left" }}
                         className="relative"
@@ -1455,7 +1605,7 @@ export function TrailerPlanner() {
                                 key={item.id}
                                 onPointerDown={(e) => startMove(item, e)}
                                 style={{ left: item.x * CELL, top: item.y * CELL, width: item.w * CELL, height: item.h * CELL }}
-                                className="touch-none absolute flex cursor-grab flex-col items-center justify-center rounded-[3px] border-2 border-zinc-400/80 bg-zinc-900/90 p-1 text-center shadow-md hover:border-amber-400"
+                                className="absolute flex cursor-grab touch-none flex-col items-center justify-center rounded-[3px] border-2 border-zinc-400/80 bg-zinc-900/90 p-1 text-center shadow-md hover:border-amber-400"
                               >
                                 <span className="pointer-events-none absolute -left-0.5 -top-0.5 h-1.5 w-1.5 bg-zinc-300" />
                                 <span className="pointer-events-none absolute -right-0.5 -top-0.5 h-1.5 w-1.5 bg-zinc-300" />
@@ -1487,14 +1637,14 @@ export function TrailerPlanner() {
 
               <div className="flex items-center justify-between">
                 <span className="rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1 font-mono text-[11px] tracking-widest text-zinc-400">
-                  8.5 X {length}'  |  <strong className="text-zinc-100">{userEquipment.length} EQUIPOS</strong>
+                  8.5 X {length}' | <strong className="text-zinc-100">{userEquipment.length} EQUIPOS</strong>
                 </span>
               </div>
             </div>
           )}
         </main>
 
-        <aside className="h-full overflow-hidden border-l border-zinc-800 print:hidden">
+        <aside className={`h-full overflow-hidden border-l print:hidden ${isLight ? "border-slate-200" : "border-zinc-800"}`}>
           <QuoteStepperPanel
             step={step}
             setStep={setStep}
@@ -1528,34 +1678,43 @@ export function TrailerPlanner() {
             equipmentCounts={equipmentCounts}
             onPrintPdf={() => window.print()}
             onShareWhatsApp={handleShareWhatsApp}
+            onSaveQuote={handleSaveQuote}
+            isSavingQuote={isSavingQuote}
+            savedQuoteOk={savedQuoteOk}
             onOpenRent2OwnTable={() => setShowRent2OwnModal(true)}
             share3DUrl={share3DUrl}
             onGenerateShare3D={handleGenerateShare3D}
             onCopyShare3D={handleCopyShare3D}
             copiedShare3D={copiedShare3D}
             isSharing3D={isSavingShare3D}
+            lang={lang}
+            theme={theme}
           />
         </aside>
       </div>
 
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-t border-zinc-800 bg-[#0b0c0f] px-6 py-3 print:hidden">
+      <footer
+        className={`flex shrink-0 flex-wrap items-center justify-between gap-4 border-t px-6 py-3 print:hidden ${
+          isLight ? "border-slate-200 bg-white text-slate-900" : "border-zinc-800 bg-[#0b0c0f] text-zinc-100"
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-6">
           <div>
-            <p className="text-[10px] font-bold tracking-widest text-zinc-500">TOTAL CONTADO</p>
+            <p className="text-[10px] font-bold tracking-widest text-zinc-500">{t.totalCash}</p>
             <p className="text-xl font-black">{formatMoneyUsd(quote.totalCash)}</p>
           </div>
           <div>
-            <p className="text-[10px] font-bold tracking-widest text-zinc-500">ENGANCHE</p>
+            <p className="text-[10px] font-bold tracking-widest text-zinc-500">{t.downPayment}</p>
             <p className="text-xl font-black">{formatMoneyUsd(quote.downPaymentUsd)}</p>
           </div>
           {paymentMode === "rent2own" && quote.weeklyByTerm ? (
             <>
               <div>
-                <p className="text-[10px] font-bold tracking-widest text-zinc-500">RENT2OWN · FINANCIADO</p>
+                <p className="text-[10px] font-bold tracking-widest text-zinc-500">{t.financed}</p>
                 <p className="text-xl font-black text-red-500">{formatMoneyUsd(quote.financedAmount)}</p>
               </div>
               <div>
-                <p className="text-[10px] font-bold tracking-widest text-zinc-500">PAGO SEMANAL</p>
+                <p className="text-[10px] font-bold tracking-widest text-zinc-500">{t.weeklyPay}</p>
                 <p className="text-sm font-extrabold text-red-400">
                   ${quote.weeklyByTerm.years2}/wk · 2y · ${quote.weeklyByTerm.years3}/wk · 3y · ${quote.weeklyByTerm.years4}/wk · 4y
                 </p>
@@ -1563,8 +1722,8 @@ export function TrailerPlanner() {
             </>
           ) : (
             <div>
-              <p className="text-[10px] font-bold tracking-widest text-zinc-500">FORMA DE PAGO</p>
-              <p className="text-lg font-bold text-red-500">Contado</p>
+              <p className="text-[10px] font-bold tracking-widest text-zinc-500">{t.paymentMethod}</p>
+              <p className="text-lg font-bold text-red-500">{t.cash}</p>
             </div>
           )}
         </div>
@@ -1574,9 +1733,65 @@ export function TrailerPlanner() {
           onClick={() => setStep(5)}
           className="rounded-full bg-red-600 px-6 py-2.5 text-xs font-extrabold text-white shadow hover:bg-red-700"
         >
-          Generar Cotización
+          {t.generateQuote}
         </button>
       </footer>
+
+      {showSavedModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 print:hidden">
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-zinc-800 bg-[#0f1013] text-zinc-100 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-3.5">
+              <h3 className="text-sm font-extrabold">{t.savedQuotesTitle}</h3>
+              <button
+                type="button"
+                onClick={() => setShowSavedModal(false)}
+                className="rounded bg-red-600 px-3 py-1 text-xs font-bold text-white"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-5">
+              {savedQuotes.length === 0 ? (
+                <p className="py-8 text-center text-xs text-zinc-400">{t.noSavedQuotes}</p>
+              ) : (
+                savedQuotes.map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-3"
+                  >
+                    <div>
+                      <div className="text-sm font-extrabold text-white">{rec.client_name}</div>
+                      <div className="text-[11px] text-zinc-400">
+                        {rec.length_ft}ft · {rec.state_code} · {formatMoneyUsd(rec.total_cash)} ·{" "}
+                        {new Date(rec.created_at).toLocaleDateString("es-MX")}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleLoadQuote(rec)}
+                        className="rounded-lg bg-white px-3 py-1.5 text-xs font-extrabold text-black hover:bg-zinc-200"
+                      >
+                        {t.load}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteSavedQuote(rec.id);
+                          setSavedQuotes((prev) => prev.filter((q) => q.id !== rec.id));
+                        }}
+                        className="rounded-lg border border-red-600/60 px-3 py-1.5 text-xs font-bold text-red-400 hover:bg-red-600 hover:text-white"
+                      >
+                        {t.delete}
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showRent2OwnModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 print:hidden">
