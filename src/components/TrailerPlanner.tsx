@@ -4,9 +4,6 @@ import {
   CASH_EQUIPMENT_USD,
   PaymentMode,
   PromoId,
-  RENT2OWN_BASE_TRAILER_USD,
-  RENT2OWN_FINANCEABLE_EQUIPMENT_USD,
-  RENT2OWN_TABLE,
   calculateKappaQuote,
   formatMoneyUsd,
 } from "../lib/kappa-quote";
@@ -25,6 +22,7 @@ import {
 } from "../lib/saved-quotes";
 import { QuoteStep, QuoteStepperPanel } from "./QuoteStepperPanel";
 import { QuoteLineItem, QuotePdfPreview } from "./QuotePdfPreview";
+import { Rent2OwnSheetModal } from "./Rent2OwnSheetModal";
 
 export type TrailerType = "kitchen" | "snow_cone";
 export type Placement = "floor" | "base" | "counter" | "wall" | "exterior";
@@ -1908,111 +1906,16 @@ export function TrailerPlanner() {
         </div>
       )}
 
-      {showRent2OwnModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 print:hidden">
-          <div className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white text-slate-900 shadow-2xl">
-            <div className="flex items-center justify-between bg-slate-900 px-5 py-3 text-white">
-              <h3 className="text-sm font-extrabold">Tabla Rent2Own Actualizada — {length} ft ({quote.stateRule.name})</h3>
-              <button
-                type="button"
-                onClick={() => setShowRent2OwnModal(false)}
-                className="rounded bg-red-600 px-3 py-1 text-xs font-bold hover:bg-red-700"
-              >
-                Cerrar ✕
-              </button>
-            </div>
-            <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto p-5 md:grid-cols-2">
-              <div>
-                <h4 className="mb-2 text-xs font-black uppercase text-slate-700">Tabla de Pagos Semanales</h4>
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-900 text-white">
-                      <th className="p-1.5 text-left">Approved</th>
-                      <th className="p-1.5 text-right">104 wk (2y)</th>
-                      <th className="p-1.5 text-right">156 wk (3y)</th>
-                      <th className="p-1.5 text-right">208 wk (4y)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {RENT2OWN_TABLE.map((row) => {
-                      const isMatch = quote.rent2OwnRow?.approvedAmount === row.approvedAmount;
-                      return (
-                        <tr
-                          key={row.approvedAmount}
-                          className={`border-b border-slate-200 ${isMatch ? "bg-yellow-300 font-black" : ""}`}
-                        >
-                          <td className="p-1.5">{formatMoneyUsd(row.approvedAmount)}</td>
-                          <td className="p-1.5 text-right">${row.wk104}</td>
-                          <td className="p-1.5 text-right">${row.wk156}</td>
-                          <td className="p-1.5 text-right">${row.wk208}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="space-y-3">
-                <h4 className="text-xs font-black uppercase text-slate-700">Desglose de Cotización Actual</h4>
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-indigo-950 text-white">
-                      <th className="p-1.5 text-left">Concepto Financiable</th>
-                      <th className="p-1.5 text-right">Monto R2O</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-b">
-                      <td className="p-1.5 font-semibold">Base Trailer {length} ft</td>
-                      <td className="p-1.5 text-right">{formatMoneyUsd(RENT2OWN_BASE_TRAILER_USD[length] ?? 0)}</td>
-                    </tr>
-                    <tr className="border-b">
-                      <td className="p-1.5">Tarja {sinkInches}" + Backsplash + Campana</td>
-                      <td className="p-1.5 text-right">
-                        {formatMoneyUsd((sinkInches === 92 ? 1300 : 1200) + 100 + (length >= 20 ? 400 : length >= 16 ? 350 : 300))}
-                      </td>
-                    </tr>
-                    <tr className="border-b">
-                      <td className="p-1.5">GPS + Generator Cage {trailerType === "kitchen" ? "+ 2 Propane Cages" : ""}</td>
-                      <td className="p-1.5 text-right">{formatMoneyUsd(250 + 75 + (trailerType === "kitchen" ? 150 : 0))}</td>
-                    </tr>
-                    {quote.fireSuppressionCash > 0 && (
-                      <tr className="border-b">
-                        <td className="p-1.5">Fire Suppression System</td>
-                        <td className="p-1.5 text-right">{formatMoneyUsd(2000)}</td>
-                      </tr>
-                    )}
-                    {Object.entries(equipmentCounts).map(([key, qty]) => {
-                      const unit = RENT2OWN_FINANCEABLE_EQUIPMENT_USD[key] ?? 0;
-                      if (unit <= 0) return null;
-                      return (
-                        <tr key={key} className="border-b">
-                          <td className="p-1.5">
-                            {qty} × {key}
-                          </td>
-                          <td className="p-1.5 text-right">{formatMoneyUsd(qty * unit)}</td>
-                        </tr>
-                      );
-                    })}
-                    <tr className="bg-yellow-200 font-black">
-                      <td className="p-2">FINANCED AMOUNT</td>
-                      <td className="p-2 text-right">{formatMoneyUsd(quote.financedAmount)}</td>
-                    </tr>
-                    <tr className="bg-amber-300 font-black">
-                      <td className="p-2">FOOD TRAILER PRICE (CONTADO)</td>
-                      <td className="p-2 text-right">{formatMoneyUsd(quote.totalCash)}</td>
-                    </tr>
-                    <tr className="bg-emerald-200 font-black">
-                      <td className="p-2">DOWN PAYMENT</td>
-                      <td className="p-2 text-right">{formatMoneyUsd(quote.downPaymentUsd)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <Rent2OwnSheetModal
+        open={showRent2OwnModal}
+        onClose={() => setShowRent2OwnModal(false)}
+        lengthFt={length}
+        trailerKind={trailerType}
+        sinkInches={sinkInches}
+        equipmentCounts={equipmentCounts}
+        hasGasEquipment={hasGasEquipment}
+        quote={quote}
+      />
     </div>
   );
 }
