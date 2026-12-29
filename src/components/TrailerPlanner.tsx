@@ -1064,119 +1064,179 @@ export function TrailerPlanner() {
   const boardPxH = TRAILER_WIDTH * CELL;
 
   const pdfDimLeft = 52;
-  const pdfDimTop = 40;
-  const pdfDimBottom = 38;
-  const pdfTotalW = pdfDimLeft + boardPxW + tonguePxW + 8;
-  const pdfTotalH = pdfDimTop + boardPxH + pdfDimBottom;
-  const pdf2DScale = Math.min(0.42, 360 / pdfTotalW);
   const fmtFt = (v: number) => Number(v.toFixed(1)).toString();
 
-  const pdfPlan2DSnapshot = (
-    <div
-      style={{
-        width: pdfTotalW * pdf2DScale,
-        height: pdfTotalH * pdf2DScale,
-      }}
-      className="relative overflow-hidden"
-    >
+  const pdfPlan2DSnapshot = (() => {
+    const interiorItems = items.filter((i) => i.placement !== "exterior");
+    const exteriorItems = items.filter(
+      (i) => i.placement === "exterior" && i.type !== "sign_basic",
+    );
+
+    const sinkItem = interiorItems.find((i) => i.type.startsWith("sink"));
+    const sinkEdgeX = sinkItem ? sinkItem.x : length;
+
+    const sortedInterior = [...interiorItems].sort((a, b) => a.x - b.x);
+    const topRuns: { start: number; end: number }[] = [];
+    for (const it of sortedInterior) {
+      if (it.y > 2.2) continue;
+      const last = topRuns[topRuns.length - 1];
+      if (last && it.x <= last.end + 0.15) {
+        last.end = Math.max(last.end, it.x + it.w);
+      } else {
+        topRuns.push({ start: it.x, end: it.x + it.w });
+      }
+    }
+
+    const topGaps: { start: number; end: number }[] = [];
+    let cursor = 0;
+    for (const run of topRuns) {
+      if (run.start - cursor >= 0.6) topGaps.push({ start: cursor, end: run.start });
+      cursor = Math.max(cursor, run.end);
+    }
+    if (sinkEdgeX - cursor >= 0.6) topGaps.push({ start: cursor, end: sinkEdgeX });
+
+    const bottomItems = interiorItems.filter((i) => i.y + i.h >= TRAILER_WIDTH - 2.6);
+    const winSorted = [...windows].map(normalizeWindow).sort((a, b) => a.offsetFt - b.offsetFt);
+    const bottomGaps: { start: number; end: number }[] = [];
+    let bCursor = 0;
+    for (const w of winSorted) {
+      if (w.offsetFt - bCursor >= 0.6) bottomGaps.push({ start: bCursor, end: w.offsetFt });
+      bCursor = Math.max(bCursor, w.offsetFt + w.widthFt);
+    }
+    if (sinkEdgeX - bCursor >= 0.6) bottomGaps.push({ start: bCursor, end: sinkEdgeX });
+
+    const dimTopBand = 58;
+    const dimBottomBand = 56;
+    const totalW = pdfDimLeft + boardPxW + tonguePxW + 8;
+    const totalH = dimTopBand + boardPxH + dimBottomBand;
+    const scale = Math.min(0.42, 360 / totalW);
+
+    return (
       <div
-        style={{
-          width: pdfTotalW,
-          height: pdfTotalH,
-          transform: `scale(${pdf2DScale})`,
-          transformOrigin: "top left",
-        }}
-        className="relative"
+        style={{ width: totalW * scale, height: totalH * scale }}
+        className="relative overflow-hidden"
       >
         <div
-          style={{ left: pdfDimLeft, top: 8, width: boardPxW, height: 24 }}
-          className="absolute flex items-center"
-        >
-          <div className="h-3.5 w-[2px] bg-slate-700" />
-          <div className="h-[2px] flex-1 bg-slate-700" />
-          <span className="mx-2 whitespace-nowrap rounded bg-white px-1.5 font-mono text-[13px] font-black text-slate-900">
-            {length}' ({length * 12}")
-          </span>
-          <div className="h-[2px] flex-1 bg-slate-700" />
-          <div className="h-3.5 w-[2px] bg-slate-700" />
-        </div>
-
-        <div
-          style={{ left: pdfDimLeft + boardPxW, top: 8, width: tonguePxW, height: 24 }}
-          className="absolute flex items-center"
-        >
-          <div className="h-3.5 w-[2px] bg-slate-500" />
-          <div className="h-[1.5px] flex-1 bg-slate-500" />
-          <span className="mx-1 whitespace-nowrap rounded bg-white px-1 font-mono text-[11px] font-bold text-slate-600">
-            {fmtFt(TONGUE_ZONE_FT)}'
-          </span>
-          <div className="h-[1.5px] flex-1 bg-slate-500" />
-          <div className="h-3.5 w-[2px] bg-slate-500" />
-        </div>
-
-        <div
-          style={{ left: 8, top: pdfDimTop, width: 34, height: boardPxH }}
-          className="absolute flex flex-col items-center"
-        >
-          <div className="h-[2px] w-3.5 bg-slate-700" />
-          <div className="w-[2px] flex-1 bg-slate-700" />
-          <span
-            style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
-            className="my-2 whitespace-nowrap rounded bg-white py-1 font-mono text-[13px] font-black text-slate-900"
-          >
-            {TRAILER_WIDTH}' ({Math.round(TRAILER_WIDTH * 12)}")
-          </span>
-          <div className="w-[2px] flex-1 bg-slate-700" />
-          <div className="h-[2px] w-3.5 bg-slate-700" />
-        </div>
-
-        <div
-          style={{ left: pdfDimLeft, top: pdfDimTop, width: boardPxW + tonguePxW, height: boardPxH }}
-          className="absolute flex"
+          style={{
+            width: totalW,
+            height: totalH,
+            transform: `scale(${scale})`,
+            transformOrigin: "top left",
+          }}
+          className="relative"
         >
           <div
-            style={{
-              width: boardPxW,
-              height: boardPxH,
-              backgroundSize: `${CELL}px ${CELL}px`,
-              backgroundImage:
-                "linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)",
-            }}
-            className="relative border-[3px] border-slate-700 bg-white"
+            style={{ left: pdfDimLeft, top: 6, width: boardPxW, height: 18 }}
+            className="absolute flex items-center"
           >
-            {hoodZones.map((hz) => (
+            <div className="h-2.5 w-[1.5px] bg-slate-800" />
+            <div className="h-[1.5px] flex-1 bg-slate-800" />
+            <span className="mx-1.5 whitespace-nowrap rounded bg-white px-1 font-mono text-[11px] font-black text-slate-900">
+              {length}' ({length * 12}")
+            </span>
+            <div className="h-[1.5px] flex-1 bg-slate-800" />
+            <div className="h-2.5 w-[1.5px] bg-slate-800" />
+          </div>
+
+          {topRuns.map((run, idx) => {
+            const wFt = run.end - run.start;
+            return (
               <div
-                key={hz.side}
-                style={{ left: hz.x * CELL, top: 0, width: hz.w * CELL, height: hz.d * CELL }}
-                className="absolute border-2 border-dashed border-amber-500 bg-amber-300/15"
+                key={`trun-${idx}`}
+                style={{ left: pdfDimLeft + run.start * CELL, top: 28, width: wFt * CELL, height: 22 }}
+                className="absolute flex items-center"
               >
-                <span className="absolute bottom-0.5 right-1 rounded bg-white/85 px-1 font-mono text-[9px] font-extrabold text-amber-800">
-                  Campana {fmtFt(hz.w)}'
+                <div className="h-3 w-[1.5px] bg-red-700" />
+                <div className="h-[1.5px] flex-1 bg-red-700" />
+                <span className="mx-0.5 whitespace-nowrap rounded bg-white px-1 font-mono text-[10px] font-black text-red-700">
+                  {fmtFt(wFt)}' ({Math.round(wFt * 12)}")
                 </span>
+                <div className="h-[1.5px] flex-1 bg-red-700" />
+                <div className="h-3 w-[1.5px] bg-red-700" />
               </div>
-            ))}
-            {windows.map((win) => {
-              const norm = normalizeWindow(win);
-              return (
+            );
+          })}
+
+          {topGaps.map((gap, idx) => {
+            const gFt = gap.end - gap.start;
+            return (
+              <div
+                key={`tgap-${idx}`}
+                style={{ left: pdfDimLeft + gap.start * CELL, top: 28, width: gFt * CELL, height: 22 }}
+                className="absolute flex items-center"
+              >
+                <div className="h-3 w-[1.5px] bg-sky-700" />
+                <div className="flex-1 border-t border-dashed border-sky-700" />
+                <span className="mx-0.5 whitespace-nowrap rounded bg-white px-1 font-mono text-[9.5px] font-extrabold text-sky-800">
+                  Libre {fmtFt(gFt)}'
+                </span>
+                <div className="flex-1 border-t border-dashed border-sky-700" />
+                <div className="h-3 w-[1.5px] bg-sky-700" />
+              </div>
+            );
+          })}
+
+          <div
+            style={{ left: 8, top: dimTopBand, width: 34, height: boardPxH }}
+            className="absolute flex flex-col items-center"
+          >
+            <div className="h-[2px] w-3.5 bg-slate-700" />
+            <div className="w-[2px] flex-1 bg-slate-700" />
+            <span
+              style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
+              className="my-2 whitespace-nowrap rounded bg-white py-1 font-mono text-[13px] font-black text-slate-900"
+            >
+              {TRAILER_WIDTH}' ({Math.round(TRAILER_WIDTH * 12)}")
+            </span>
+            <div className="w-[2px] flex-1 bg-slate-700" />
+            <div className="h-[2px] w-3.5 bg-slate-700" />
+          </div>
+
+          <div
+            style={{ left: pdfDimLeft, top: dimTopBand, width: boardPxW + tonguePxW, height: boardPxH }}
+            className="absolute flex"
+          >
+            <div
+              style={{
+                width: boardPxW,
+                height: boardPxH,
+                backgroundSize: `${CELL}px ${CELL}px`,
+                backgroundImage:
+                  "linear-gradient(to right, #e2e8f0 1px, transparent 1px), linear-gradient(to bottom, #e2e8f0 1px, transparent 1px)",
+              }}
+              className="relative border-[3px] border-slate-700 bg-white"
+            >
+              {hoodZones.map((hz) => (
                 <div
-                  key={norm.id}
-                  style={{
-                    left: norm.offsetFt * CELL,
-                    bottom: 0,
-                    width: norm.widthFt * CELL,
-                    height: SERVING_COUNTER_DEPTH_FT * CELL,
-                  }}
-                  className="absolute flex items-center justify-center border-2 border-amber-600 bg-amber-100/70"
+                  key={hz.side}
+                  style={{ left: hz.x * CELL, top: 0, width: hz.w * CELL, height: hz.d * CELL }}
+                  className="absolute border-2 border-dashed border-amber-500 bg-amber-300/15"
                 >
-                  <span className="font-mono text-[10px] font-extrabold text-amber-900">
-                    Barra {fmtFt(norm.widthFt)}'×1.5'
+                  <span className="absolute bottom-0.5 right-1 rounded bg-white/85 px-1 font-mono text-[9px] font-extrabold text-amber-800">
+                    Campana {fmtFt(hz.w)}'
                   </span>
                 </div>
-              );
-            })}
-            {items
-              .filter((i) => i.placement !== "exterior")
-              .map((item) => (
+              ))}
+              {windows.map((win) => {
+                const norm = normalizeWindow(win);
+                return (
+                  <div
+                    key={norm.id}
+                    style={{
+                      left: norm.offsetFt * CELL,
+                      bottom: 0,
+                      width: norm.widthFt * CELL,
+                      height: SERVING_COUNTER_DEPTH_FT * CELL,
+                    }}
+                    className="absolute flex items-center justify-center border-2 border-amber-600 bg-amber-100/70"
+                  >
+                    <span className="font-mono text-[10px] font-extrabold text-amber-900">
+                      Barra {fmtFt(norm.widthFt)}'×1.5'
+                    </span>
+                  </div>
+                );
+              })}
+              {interiorItems.map((item) => (
                 <div
                   key={item.id}
                   style={{ left: item.x * CELL, top: item.y * CELL, width: item.w * CELL, height: item.h * CELL }}
@@ -1188,24 +1248,23 @@ export function TrailerPlanner() {
                   </span>
                 </div>
               ))}
-          </div>
-          <div style={{ width: tonguePxW, height: boardPxH }} className="relative">
-            <svg
-              width={tonguePxW}
-              height={boardPxH}
-              viewBox={`0 0 ${tonguePxW} ${boardPxH}`}
-              className="pointer-events-none absolute inset-0"
-            >
-              <line x1={0} y1={boardPxH * 0.18} x2={tonguePxW - 18} y2={boardPxH * 0.5} stroke="#475569" strokeWidth={10} strokeLinecap="round" />
-              <line x1={0} y1={boardPxH * 0.82} x2={tonguePxW - 18} y2={boardPxH * 0.5} stroke="#475569" strokeWidth={10} strokeLinecap="round" />
-              <line x1={18} y1={boardPxH * 0.5} x2={tonguePxW - 8} y2={boardPxH * 0.5} stroke="#334155" strokeWidth={8} />
-              <rect x={tonguePxW - 22} y={boardPxH * 0.5 - 9} width={20} height={18} rx={3} fill="#64748b" stroke="#94a3b8" strokeWidth={1.5} />
-              <circle cx={tonguePxW - 9} cy={boardPxH * 0.5} r={4} fill="#0f172a" stroke="#cbd5e1" strokeWidth={1.2} />
-              <rect x={12} y={boardPxH * 0.2} width={tonguePxW - 44} height={boardPxH * 0.6} rx={4} fill="#161d29" stroke="#475569" strokeWidth={2} />
-            </svg>
-            {items
-              .filter((i) => i.placement === "exterior")
-              .map((item) => {
+            </div>
+
+            <div style={{ width: tonguePxW, height: boardPxH }} className="relative">
+              <svg
+                width={tonguePxW}
+                height={boardPxH}
+                viewBox={`0 0 ${tonguePxW} ${boardPxH}`}
+                className="pointer-events-none absolute inset-0"
+              >
+                <line x1={0} y1={boardPxH * 0.18} x2={tonguePxW - 18} y2={boardPxH * 0.5} stroke="#475569" strokeWidth={10} strokeLinecap="round" />
+                <line x1={0} y1={boardPxH * 0.82} x2={tonguePxW - 18} y2={boardPxH * 0.5} stroke="#475569" strokeWidth={10} strokeLinecap="round" />
+                <line x1={18} y1={boardPxH * 0.5} x2={tonguePxW - 8} y2={boardPxH * 0.5} stroke="#334155" strokeWidth={8} />
+                <rect x={tonguePxW - 22} y={boardPxH * 0.5 - 9} width={20} height={18} rx={3} fill="#64748b" stroke="#94a3b8" strokeWidth={1.5} />
+                <circle cx={tonguePxW - 9} cy={boardPxH * 0.5} r={4} fill="#0f172a" stroke="#cbd5e1" strokeWidth={1.2} />
+                <rect x={12} y={boardPxH * 0.2} width={tonguePxW - 44} height={boardPxH * 0.6} rx={4} fill="#161d29" stroke="#475569" strokeWidth={2} />
+              </svg>
+              {exteriorItems.map((item) => {
                 const isLp = item.type === "lp_tank";
                 const isGen = item.type === "gen_12kw";
                 return (
@@ -1232,35 +1291,78 @@ export function TrailerPlanner() {
                   </div>
                 );
               })}
+            </div>
           </div>
-        </div>
 
-        {windows.map((win) => {
-          const norm = normalizeWindow(win);
-          return (
+          {winSorted.map((norm) => (
             <div
               key={`dim-${norm.id}`}
               style={{
                 left: pdfDimLeft + norm.offsetFt * CELL,
-                top: pdfDimTop + boardPxH + 6,
+                top: dimTopBand + boardPxH + 6,
                 width: norm.widthFt * CELL,
-                height: 24,
+                height: 20,
               }}
               className="absolute flex items-center"
             >
-              <div className="h-3 w-[2px] bg-amber-700" />
-              <div className="h-[2px] flex-1 bg-amber-700" />
-              <span className="mx-1 whitespace-nowrap rounded bg-white px-1 font-mono text-[11px] font-black text-amber-800">
+              <div className="h-2.5 w-[1.5px] bg-amber-700" />
+              <div className="h-[1.5px] flex-1 bg-amber-700" />
+              <span className="mx-1 whitespace-nowrap rounded bg-white px-1 font-mono text-[10px] font-black text-amber-800">
                 Ventana {fmtFt(norm.widthFt)}' ({Math.round(norm.widthFt * 12)}")
               </span>
-              <div className="h-[2px] flex-1 bg-amber-700" />
-              <div className="h-3 w-[2px] bg-amber-700" />
+              <div className="h-[1.5px] flex-1 bg-amber-700" />
+              <div className="h-2.5 w-[1.5px] bg-amber-700" />
             </div>
-          );
-        })}
+          ))}
+
+          {bottomItems.map((it) => (
+            <div
+              key={`bitem-${it.id}`}
+              style={{
+                left: pdfDimLeft + it.x * CELL,
+                top: dimTopBand + boardPxH + 30,
+                width: it.w * CELL,
+                height: 18,
+              }}
+              className="absolute flex items-center"
+            >
+              <div className="h-2 w-[1.5px] bg-red-700" />
+              <div className="h-[1.5px] flex-1 bg-red-700" />
+              <span className="mx-0.5 whitespace-nowrap rounded bg-white px-1 font-mono text-[9.5px] font-black text-red-700">
+                {fmtFt(it.w)}' ({Math.round(it.w * 12)}")
+              </span>
+              <div className="h-[1.5px] flex-1 bg-red-700" />
+              <div className="h-2 w-[1.5px] bg-red-700" />
+            </div>
+          ))}
+
+          {bottomGaps.map((gap, idx) => {
+            const gFt = gap.end - gap.start;
+            return (
+              <div
+                key={`bgap-${idx}`}
+                style={{
+                  left: pdfDimLeft + gap.start * CELL,
+                  top: dimTopBand + boardPxH + 30,
+                  width: gFt * CELL,
+                  height: 18,
+                }}
+                className="absolute flex items-center"
+              >
+                <div className="h-2 w-[1.5px] bg-sky-700" />
+                <div className="flex-1 border-t border-dashed border-sky-700" />
+                <span className="mx-0.5 whitespace-nowrap rounded bg-white px-1 font-mono text-[9px] font-extrabold text-sky-800">
+                  Libre {fmtFt(gFt)}'
+                </span>
+                <div className="flex-1 border-t border-dashed border-sky-700" />
+                <div className="h-2 w-[1.5px] bg-sky-700" />
+              </div>
+            );
+          })}
+        </div>
       </div>
-    </div>
-  );
+    );
+  })();
 
   return (
     <div
