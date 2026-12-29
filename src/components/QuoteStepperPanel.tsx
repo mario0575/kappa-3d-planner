@@ -342,7 +342,7 @@ export function QuoteStepperPanel(props: QuoteStepperProps) {
                     <div>
                       <div className="text-sm font-bold">{ft}ft Enclosed Kitchen Ready</div>
                       <div className="text-[11px] text-zinc-400">
-                        8.5 × {ft} ft {[12, 16, 20].includes(ft) ? "· Rent2Own eligible" : "· Cash only"}
+                        8.5 × {ft} ft {[10, 12, 14, 16, 20].includes(ft) ? "· Rent2Own eligible" : "· Cash only"}
                       </div>
                     </div>
                     <div className="text-sm font-extrabold">{formatMoneyUsd(price)}</div>
@@ -521,12 +521,27 @@ export function QuoteStepperPanel(props: QuoteStepperProps) {
                   disabled={!quote.rent2OwnEligible}
                   onClick={() => setPaymentMode("rent2own")}
                   className={`rounded-lg border p-2.5 text-left disabled:opacity-40 ${
-                    paymentMode === "rent2own" ? "border-red-500 bg-red-600/15" : "border-zinc-800 bg-zinc-950"
+                    paymentMode === "rent2own"
+                      ? "border-red-500 bg-red-600/15"
+                      : "border-zinc-800 bg-zinc-950"
                   }`}
                 >
                   <div className="text-xs font-bold">Rent2Own</div>
                   <div className="text-[10px] text-zinc-400">
-                    {quote.rent2OwnEligible ? "12' / 16' / 20'" : "N/A"}
+                    {quote.rent2OwnEligible ? (
+                      <>
+                        {formatMoneyUsd(quote.financedAmount)} financiado
+                        {quote.rent2OwnStateAdjustmentUsd < 0 && (
+                          <span className="block text-amber-400">
+                            Ajuste estatal: {formatMoneyUsd(quote.rent2OwnStateAdjustmentUsd)}
+                          </span>
+                        )}
+                      </>
+                    ) : quote.stateRule.rent2OwnTier === "blocked" ? (
+                      "No aplica en este estado"
+                    ) : (
+                      "Solo 10' / 12' / 14' / 16' / 20'"
+                    )}
                   </div>
                 </button>
               </div>
