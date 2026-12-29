@@ -681,39 +681,7 @@ export function TrailerPlanner() {
       : { id: "win-1", offsetFt: 5.5, widthFt: 4, heightFt: DEFAULT_WINDOW_HEIGHT_FT, sillHeightFt: DEFAULT_WINDOW_SILL_FT };
 
     return (
-<div className="flex min-h-screen flex-col overflow-x-hidden bg-[#0a0b0e] text-zinc-100 lg:h-screen lg:overflow-hidden">          <div>
-<header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-[#0f1013] px-4 py-3 sm:px-6">            <h1 className="text-base font-extrabold text-white">
-              {activeShared3D.length}ft Enclosed Kitchen Ready
-            </h1>
-          </div>
-          <div className="flex items-center gap-3 text-xs">
-<header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-[#0f1013] px-4 py-3 sm:px-6">              Para: <strong className="text-white">{activeShared3D.clientName || "Cliente"}</strong>
-            </span>
-<div className="flex flex-wrap items-center gap-2 text-xs">              SOLO VISTA 3D
-            </span>
-          </div>
-        </header>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[1fr_340px]">
-          <main className="h-full overflow-hidden p-4">
-<div className="flex flex-wrap items-center gap-2 text-xs">              items={hydratedItems}
-<div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_340px] lg:overflow-hidden">              door={door}
-              porch={porch}
-<div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_340px] lg:overflow-hidden">              tvItems={hydratedItems.filter((i) => i.type === "tv_ext" && i.placement === "wall")}
-<main className="relative h-[360px] w-full shrink-0 p-3 sm:h-[460px] sm:p-4 lg:h-full lg:overflow-hidden">              servingWindow={sharedWin}
-            />
-          </main>
-
-          <aside className="flex h-full flex-col border-l border-zinc-800 bg-[#0f1013] p-5">
-            <p className="text-[10px] font-bold tracking-[0.2em] text-zinc-400">RESUMEN DEL EQUIPO</p>
-            <h2 className="mt-0.5 text-sm font-extrabold text-white">
-              {activeShared3D.length}ft Enclosed Kitchen Ready
-<main className="relative h-[360px] w-full shrink-0 p-3 sm:h-[460px] sm:p-4 lg:h-full lg:overflow-hidden">            <div className="mt-4 flex-1 space-y-2 overflow-y-auto">
-              {summaryList.map((row) => (
-                <div
-                  key={row.name}
-                  className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2.5"
-<aside className="flex flex-col border-t border-zinc-800 bg-[#0f1013] p-4 sm:p-5 lg:h-full lg:overflow-y-auto lg:border-l lg:border-t-0">                  <div>
                     <div className="text-xs font-bold text-white">{row.name}</div>
                     <div className="text-[10px] uppercase tracking-wider text-zinc-400">{row.category}</div>
                   </div>
