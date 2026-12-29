@@ -234,7 +234,9 @@ export function calculateKappaQuote(input: QuoteCalculationInput): QuoteCalculat
 
   const cashTrailerBase = CASH_BASE_TRAILER_USD[input.lengthFt] ?? 24000;
   const snowconeDiscount = input.trailerKind === "snow_cone" ? 1000 : 0;
-  const fireSuppressionCash = input.trailerKind === "kitchen" && input.hasGasEquipment ? 3250 : 0;
+  // En CA y WA el sistema contra incendios ($3,250) ya va incluido en los $20,000 de la insignia HCD
+  const fireSuppressionCash =
+    input.trailerKind === "kitchen" && input.hasGasEquipment && !stateRule.caWaBadge ? 3250 : 0;
   const caWaBadgeCash = stateRule.caWaBadge ? 20000 : 0;
 
   const equipmentCashTotal = input.equipmentModelKeys.reduce(
@@ -266,7 +268,8 @@ export function calculateKappaQuote(input: QuoteCalculationInput): QuoteCalculat
     const propaneCages = input.trailerKind === "kitchen" ? 150 : 0;
     const generatorCage = 75;
     const gps = 250;
-    const fireR2o = input.trailerKind === "kitchen" && input.hasGasEquipment ? 2000 : 0;
+    const fireR2o =
+      input.trailerKind === "kitchen" && input.hasGasEquipment && !stateRule.caWaBadge ? 2000 : 0;
 
     const equipR2o = input.equipmentModelKeys.reduce(
       (sum, key) => sum + (RENT2OWN_FINANCEABLE_EQUIPMENT_USD[key] ?? 0),
