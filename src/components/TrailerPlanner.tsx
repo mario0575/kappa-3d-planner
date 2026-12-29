@@ -1300,26 +1300,60 @@ export function TrailerPlanner() {
 
                     <div
                       style={{ width: tonguePxW * SCALE, height: boardPxH * SCALE }}
-                      className="relative border-y border-r border-dashed border-slate-600/80 bg-[#0b121c]"
+                      className="relative"
                     >
                       <div
                         style={{ width: tonguePxW, height: boardPxH, transform: `scale(${SCALE})`, transformOrigin: "top left" }}
                         className="relative"
                       >
+                        <svg
+                          width={tonguePxW}
+                          height={boardPxH}
+                          viewBox={`0 0 ${tonguePxW} ${boardPxH}`}
+                          className="pointer-events-none absolute inset-0"
+                        >
+                          <line x1={0} y1={boardPxH * 0.18} x2={tonguePxW - 18} y2={boardPxH * 0.5} stroke="#475569" strokeWidth={10} strokeLinecap="round" />
+                          <line x1={0} y1={boardPxH * 0.82} x2={tonguePxW - 18} y2={boardPxH * 0.5} stroke="#475569" strokeWidth={10} strokeLinecap="round" />
+                          <line x1={18} y1={boardPxH * 0.5} x2={tonguePxW - 8} y2={boardPxH * 0.5} stroke="#334155" strokeWidth={8} />
+                          <rect x={tonguePxW - 22} y={boardPxH * 0.5 - 9} width={20} height={18} rx={3} fill="#64748b" stroke="#94a3b8" strokeWidth={1.5} />
+                          <circle cx={tonguePxW - 9} cy={boardPxH * 0.5} r={4} fill="#0f172a" stroke="#cbd5e1" strokeWidth={1.2} />
+                          <rect x={12} y={boardPxH * 0.2} width={tonguePxW - 44} height={boardPxH * 0.6} rx={4} fill="#161d29" stroke="#475569" strokeWidth={2} />
+                        </svg>
+
                         {items
                           .filter((i) => i.placement === "exterior")
-                          .map((item) => (
-                            <div
-                              key={item.id}
-                              onPointerDown={(e) => startMove(item, e)}
-                              style={{ left: item.x * CELL, top: item.y * CELL, width: item.w * CELL, height: item.h * CELL }}
-                              className="touch-none absolute flex cursor-grab items-center justify-center rounded-[2px] border border-amber-500/80 bg-amber-950/50 p-1 text-center"
-                            >
-                              <span className="pointer-events-none font-mono text-[9px] font-bold text-amber-200">
-                                {item.name}
-                              </span>
-                            </div>
-                          ))}
+                          .map((item) => {
+                            const isLp = item.type === "lp_tank";
+                            const isGen = item.type === "gen_12kw";
+                            return (
+                              <div
+                                key={item.id}
+                                onPointerDown={(e) => startMove(item, e)}
+                                style={{ left: item.x * CELL, top: item.y * CELL, width: item.w * CELL, height: item.h * CELL }}
+                                className="touch-none absolute flex cursor-grab flex-col items-center justify-center rounded-[3px] border-2 border-zinc-400/80 bg-zinc-900/90 p-1 text-center shadow-md hover:border-amber-400"
+                              >
+                                <span className="pointer-events-none absolute -left-0.5 -top-0.5 h-1.5 w-1.5 bg-zinc-300" />
+                                <span className="pointer-events-none absolute -right-0.5 -top-0.5 h-1.5 w-1.5 bg-zinc-300" />
+                                <span className="pointer-events-none absolute -bottom-0.5 -left-0.5 h-1.5 w-1.5 bg-zinc-300" />
+                                <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 bg-zinc-300" />
+                                {isLp ? (
+                                  <div className="pointer-events-none flex flex-col items-center justify-center">
+                                    <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-slate-300 bg-slate-200/90 shadow-inner">
+                                      <div className="h-3.5 w-3.5 rounded-full border border-slate-700 bg-slate-800" />
+                                    </div>
+                                    <span className="mt-0.5 font-mono text-[8px] font-black tracking-wider text-amber-300">LP GAS</span>
+                                  </div>
+                                ) : isGen ? (
+                                  <div className="pointer-events-none flex h-full w-full flex-col items-center justify-center rounded-[2px] border border-zinc-600 bg-zinc-800/95 px-1">
+                                    <div className="mb-1 h-1.5 w-3/4 rounded-sm bg-zinc-400/80" />
+                                    <span className="font-mono text-[9px] font-black leading-tight text-amber-300">GEN 12KW</span>
+                                  </div>
+                                ) : (
+                                  <span className="pointer-events-none font-mono text-[9px] font-bold text-amber-200">{item.name}</span>
+                                )}
+                              </div>
+                            );
+                          })}
                       </div>
                     </div>
                   </div>
