@@ -14,7 +14,9 @@ export interface StateRule {
   ratePerMile: number;
 }
 
-const CREDIT_3000_STATES = new Set(["CT", "DE", "ID", "MA", "MD", "ME", "MT", "ND", "NH", "NV", "NY", "OH", "OR", "RI", "VT"]);
+const CREDIT_3000_STATES = new Set([
+  "CT", "DE", "ID", "MA", "MD", "ME", "MT", "ND", "NH", "NV", "NY", "OH", "OR", "RI", "VT",
+]);
 const CREDIT_2000_STATES = new Set(["IA", "IL", "IN", "MI", "NE", "SD", "WV", "WY"]);
 const BLOCKED_R2O_STATES = new Set(["AK", "CA", "HI", "LA", "MN", "NJ", "PA", "WA", "WI"]);
 
@@ -176,32 +178,75 @@ export interface Rent2OwnRow {
   wk104: number;
   wk156: number;
   wk208: number;
+  cashPrice: number;
 }
 
+// Valores fijos tomados del cuadro de referencia Rent2Own (no se calculan con fórmula)
 export const RENT2OWN_TABLE: Rent2OwnRow[] = [
-  { approvedAmount: 11250, wk104: 235, wk156: 199, wk208: 180 },
-  { approvedAmount: 11500, wk104: 239, wk156: 202, wk208: 183 },
-  { approvedAmount: 11750, wk104: 244, wk156: 206, wk208: 186 },
-  { approvedAmount: 12000, wk104: 248, wk156: 209, wk208: 189 },
-  { approvedAmount: 12500, wk104: 257, wk156: 216, wk208: 195 },
-  { approvedAmount: 13000, wk104: 266, wk156: 223, wk208: 201 },
-  { approvedAmount: 14000, wk104: 284, wk156: 237, wk208: 213 },
-  { approvedAmount: 15000, wk104: 307, wk156: 257, wk208: 230 },
-  { approvedAmount: 16000, wk104: 325, wk156: 271, wk208: 242 },
-  { approvedAmount: 17000, wk104: 342, wk156: 285, wk208: 254 },
-  { approvedAmount: 18000, wk104: 360, wk156: 299, wk208: 266 },
-  { approvedAmount: 19000, wk104: 378, wk156: 313, wk208: 278 },
-  { approvedAmount: 20000, wk104: 396, wk156: 327, wk208: 290 },
-  { approvedAmount: 21000, wk104: 414, wk156: 341, wk208: 302 },
-  { approvedAmount: 22000, wk104: 431, wk156: 355, wk208: 314 },
-  { approvedAmount: 23000, wk104: 449, wk156: 369, wk208: 326 },
-  { approvedAmount: 24000, wk104: 467, wk156: 383, wk208: 338 },
-  { approvedAmount: 25000, wk104: 485, wk156: 397, wk208: 350 },
-  { approvedAmount: 25500, wk104: 493, wk156: 404, wk208: 356 },
-  { approvedAmount: 25750, wk104: 498, wk156: 408, wk208: 359 },
-  { approvedAmount: 26000, wk104: 502, wk156: 411, wk208: 362 },
-  { approvedAmount: 26500, wk104: 511, wk156: 418, wk208: 368 },
-  { approvedAmount: 27000, wk104: 520, wk156: 425, wk208: 374 },
+  { approvedAmount: 11250, wk104: 235, wk156: 199, wk208: 180, cashPrice: 16063 },
+  { approvedAmount: 11500, wk104: 239, wk156: 202, wk208: 183, cashPrice: 16375 },
+  { approvedAmount: 11750, wk104: 244, wk156: 206, wk208: 186, cashPrice: 16688 },
+  { approvedAmount: 12000, wk104: 248, wk156: 209, wk208: 189, cashPrice: 17000 },
+  { approvedAmount: 12250, wk104: 253, wk156: 213, wk208: 192, cashPrice: 17313 },
+  { approvedAmount: 12500, wk104: 257, wk156: 216, wk208: 195, cashPrice: 17625 },
+  { approvedAmount: 12750, wk104: 262, wk156: 220, wk208: 198, cashPrice: 17938 },
+  { approvedAmount: 13000, wk104: 266, wk156: 223, wk208: 201, cashPrice: 18250 },
+  { approvedAmount: 13250, wk104: 271, wk156: 227, wk208: 204, cashPrice: 18563 },
+  { approvedAmount: 13500, wk104: 275, wk156: 230, wk208: 207, cashPrice: 18875 },
+  { approvedAmount: 13750, wk104: 280, wk156: 234, wk208: 210, cashPrice: 19188 },
+  { approvedAmount: 14000, wk104: 284, wk156: 237, wk208: 213, cashPrice: 19500 },
+  { approvedAmount: 14250, wk104: 288, wk156: 241, wk208: 216, cashPrice: 19813 },
+  { approvedAmount: 14500, wk104: 293, wk156: 244, wk208: 219, cashPrice: 20125 },
+  { approvedAmount: 14750, wk104: 297, wk156: 248, wk208: 222, cashPrice: 20438 },
+  { approvedAmount: 15000, wk104: 307, wk156: 257, wk208: 230, cashPrice: 21250 },
+  { approvedAmount: 15250, wk104: 311, wk156: 260, wk208: 233, cashPrice: 21063 },
+  { approvedAmount: 15500, wk104: 316, wk156: 264, wk208: 236, cashPrice: 21375 },
+  { approvedAmount: 15750, wk104: 320, wk156: 267, wk208: 239, cashPrice: 21688 },
+  { approvedAmount: 16000, wk104: 325, wk156: 271, wk208: 242, cashPrice: 22000 },
+  { approvedAmount: 16250, wk104: 329, wk156: 274, wk208: 245, cashPrice: 22313 },
+  { approvedAmount: 16500, wk104: 334, wk156: 278, wk208: 248, cashPrice: 22625 },
+  { approvedAmount: 16750, wk104: 338, wk156: 281, wk208: 251, cashPrice: 22938 },
+  { approvedAmount: 17000, wk104: 342, wk156: 285, wk208: 254, cashPrice: 23250 },
+  { approvedAmount: 17250, wk104: 347, wk156: 288, wk208: 257, cashPrice: 23563 },
+  { approvedAmount: 17500, wk104: 351, wk156: 292, wk208: 260, cashPrice: 23875 },
+  { approvedAmount: 17750, wk104: 356, wk156: 295, wk208: 263, cashPrice: 24188 },
+  { approvedAmount: 18000, wk104: 360, wk156: 299, wk208: 266, cashPrice: 24500 },
+  { approvedAmount: 18250, wk104: 365, wk156: 302, wk208: 269, cashPrice: 24813 },
+  { approvedAmount: 18500, wk104: 369, wk156: 306, wk208: 270, cashPrice: 25125 },
+  { approvedAmount: 18750, wk104: 374, wk156: 309, wk208: 275, cashPrice: 25438 },
+  { approvedAmount: 19000, wk104: 378, wk156: 313, wk208: 278, cashPrice: 25750 },
+  { approvedAmount: 19250, wk104: 382, wk156: 316, wk208: 281, cashPrice: 26063 },
+  { approvedAmount: 19500, wk104: 387, wk156: 320, wk208: 284, cashPrice: 26375 },
+  { approvedAmount: 19750, wk104: 391, wk156: 324, wk208: 287, cashPrice: 26688 },
+  { approvedAmount: 20000, wk104: 396, wk156: 327, wk208: 290, cashPrice: 27000 },
+  { approvedAmount: 20250, wk104: 400, wk156: 331, wk208: 293, cashPrice: 27313 },
+  { approvedAmount: 20500, wk104: 405, wk156: 334, wk208: 296, cashPrice: 27625 },
+  { approvedAmount: 20750, wk104: 409, wk156: 338, wk208: 299, cashPrice: 27938 },
+  { approvedAmount: 21000, wk104: 414, wk156: 341, wk208: 302, cashPrice: 28250 },
+  { approvedAmount: 21250, wk104: 418, wk156: 345, wk208: 305, cashPrice: 28563 },
+  { approvedAmount: 21500, wk104: 422, wk156: 348, wk208: 308, cashPrice: 28875 },
+  { approvedAmount: 21750, wk104: 427, wk156: 352, wk208: 311, cashPrice: 29188 },
+  { approvedAmount: 22000, wk104: 431, wk156: 355, wk208: 314, cashPrice: 29500 },
+  { approvedAmount: 22250, wk104: 436, wk156: 359, wk208: 317, cashPrice: 29813 },
+  { approvedAmount: 22500, wk104: 440, wk156: 362, wk208: 320, cashPrice: 30125 },
+  { approvedAmount: 22750, wk104: 445, wk156: 366, wk208: 323, cashPrice: 30438 },
+  { approvedAmount: 23000, wk104: 449, wk156: 369, wk208: 326, cashPrice: 30750 },
+  { approvedAmount: 23250, wk104: 454, wk156: 373, wk208: 329, cashPrice: 31063 },
+  { approvedAmount: 23500, wk104: 458, wk156: 376, wk208: 332, cashPrice: 31375 },
+  { approvedAmount: 23750, wk104: 462, wk156: 380, wk208: 335, cashPrice: 31688 },
+  { approvedAmount: 24000, wk104: 467, wk156: 383, wk208: 338, cashPrice: 32000 },
+  { approvedAmount: 24250, wk104: 471, wk156: 387, wk208: 341, cashPrice: 32313 },
+  { approvedAmount: 24500, wk104: 476, wk156: 390, wk208: 344, cashPrice: 32625 },
+  { approvedAmount: 24750, wk104: 480, wk156: 394, wk208: 347, cashPrice: 32938 },
+  { approvedAmount: 25000, wk104: 485, wk156: 397, wk208: 350, cashPrice: 33250 },
+  { approvedAmount: 25250, wk104: 489, wk156: 401, wk208: 353, cashPrice: 33563 },
+  { approvedAmount: 25500, wk104: 493, wk156: 404, wk208: 356, cashPrice: 33875 },
+  { approvedAmount: 25750, wk104: 498, wk156: 408, wk208: 359, cashPrice: 34188 },
+  { approvedAmount: 26000, wk104: 502, wk156: 411, wk208: 362, cashPrice: 34500 },
+  { approvedAmount: 26250, wk104: 507, wk156: 415, wk208: 365, cashPrice: 34813 },
+  { approvedAmount: 26500, wk104: 511, wk156: 418, wk208: 368, cashPrice: 35125 },
+  { approvedAmount: 26750, wk104: 516, wk156: 422, wk208: 371, cashPrice: 35438 },
+  { approvedAmount: 27000, wk104: 520, wk156: 425, wk208: 374, cashPrice: 35750 },
 ];
 
 export function findNextRent2OwnRow(financedAmount: number): Rent2OwnRow {
@@ -214,6 +259,10 @@ export function formatMoneyUsd(value: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+export function formatWholeUsd(value: number): string {
+  return `$${Math.round(value).toLocaleString("en-US")}`;
 }
 
 export interface QuoteCalculationInput {
