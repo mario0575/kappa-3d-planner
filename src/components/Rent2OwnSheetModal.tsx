@@ -4,6 +4,7 @@ import {
   RENT2OWN_TABLE,
   QuoteCalculationResult,
   TrailerKind,
+  findNextRent2OwnRow,
   formatMoneyUsd,
   formatWholeUsd,
 } from "../lib/kappa-quote";
@@ -95,6 +96,7 @@ export function Rent2OwnSheetModal({
   const stateAdj = quote.rent2OwnStateAdjustmentUsd;
   const sheetFinancedAmount = Math.max(0, grossTotal + stateAdj);
   const sheetDownPayment = Math.max(0, quote.totalCash - sheetFinancedAmount);
+  const activeRent2OwnRow = findNextRent2OwnRow(sheetFinancedAmount);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 print:static print:bg-white print:p-0">
@@ -145,7 +147,7 @@ export function Rent2OwnSheetModal({
               </thead>
               <tbody>
                 {RENT2OWN_TABLE.map((row) => {
-                  const active = quote.rent2OwnRow?.approvedAmount === row.approvedAmount;
+                  const active = activeRent2OwnRow.approvedAmount === row.approvedAmount;
                   return (
                     <tr
                       key={row.approvedAmount}
