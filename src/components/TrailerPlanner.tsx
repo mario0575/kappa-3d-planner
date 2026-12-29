@@ -1025,19 +1025,50 @@ export function TrailerPlanner() {
         </div>
         <div
           style={{ width: tonguePxW, height: boardPxH }}
-          className="relative border-y-2 border-r-2 border-dashed border-slate-400 bg-slate-100"
+          className="relative"
         >
+          <svg
+            width={tonguePxW}
+            height={boardPxH}
+            viewBox={`0 0 ${tonguePxW} ${boardPxH}`}
+            className="pointer-events-none absolute inset-0"
+          >
+            <line x1={0} y1={boardPxH * 0.18} x2={tonguePxW - 18} y2={boardPxH * 0.5} stroke="#475569" strokeWidth={10} strokeLinecap="round" />
+            <line x1={0} y1={boardPxH * 0.82} x2={tonguePxW - 18} y2={boardPxH * 0.5} stroke="#475569" strokeWidth={10} strokeLinecap="round" />
+            <line x1={18} y1={boardPxH * 0.5} x2={tonguePxW - 8} y2={boardPxH * 0.5} stroke="#334155" strokeWidth={8} />
+            <rect x={tonguePxW - 22} y={boardPxH * 0.5 - 9} width={20} height={18} rx={3} fill="#64748b" stroke="#94a3b8" strokeWidth={1.5} />
+            <circle cx={tonguePxW - 9} cy={boardPxH * 0.5} r={4} fill="#0f172a" stroke="#cbd5e1" strokeWidth={1.2} />
+            <rect x={12} y={boardPxH * 0.2} width={tonguePxW - 44} height={boardPxH * 0.6} rx={4} fill="#161d29" stroke="#475569" strokeWidth={2} />
+          </svg>
           {items
             .filter((i) => i.placement === "exterior")
-            .map((item) => (
-              <div
-                key={item.id}
-                style={{ left: item.x * CELL, top: item.y * CELL, width: item.w * CELL, height: item.h * CELL }}
-                className="absolute flex items-center justify-center border-2 border-amber-600 bg-amber-100 p-1 text-center"
-              >
-                <span className="text-[10px] font-bold text-slate-900">{item.name}</span>
-              </div>
-            ))}
+            .map((item) => {
+              const isLp = item.type === "lp_tank";
+              const isGen = item.type === "gen_12kw";
+              return (
+                <div
+                  key={item.id}
+                  style={{ left: item.x * CELL, top: item.y * CELL, width: item.w * CELL, height: item.h * CELL }}
+                  className="absolute flex flex-col items-center justify-center rounded-[3px] border-2 border-slate-700 bg-slate-900/95 p-1 text-center"
+                >
+                  {isLp ? (
+                    <div className="flex flex-col items-center justify-center">
+                      <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-slate-300 bg-slate-200">
+                        <div className="h-2.5 w-2.5 rounded-full bg-slate-800" />
+                      </div>
+                      <span className="mt-0.5 font-mono text-[8px] font-black text-amber-300">LP GAS</span>
+                    </div>
+                  ) : isGen ? (
+                    <div className="flex h-full w-full flex-col items-center justify-center rounded-[2px] border border-slate-500 bg-slate-800 px-1">
+                      <div className="mb-1 h-1 w-3/4 rounded-sm bg-slate-300" />
+                      <span className="font-mono text-[8px] font-black text-amber-300">GEN 12KW</span>
+                    </div>
+                  ) : (
+                    <span className="text-[10px] font-bold text-amber-200">{item.name}</span>
+                  )}
+                </div>
+              );
+            })}
         </div>
       </div>
     </div>
