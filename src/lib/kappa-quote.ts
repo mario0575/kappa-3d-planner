@@ -2,17 +2,30 @@ export type PaymentMode = "cash" | "rent2own";
 export type Rent2OwnTermYears = 2 | 3 | 4;
 export type TrailerKind = "kitchen" | "snow_cone";
 export type PromoId = "none" | "extension_2ft" | "vinyl_wrap" | "discount_2000";
+export type Rent2OwnTier = "blocked" | "full" | "credit_2000" | "credit_3000";
 
 export interface StateRule {
   code: string;
   name: string;
   cashOnly: boolean;
   caWaBadge: boolean;
+  rent2OwnTier: Rent2OwnTier;
   freightOrigin: "Eagle Pass, TX" | "Stanton, CA";
   ratePerMile: number;
 }
 
-export const US_STATES: StateRule[] = [
+const CREDIT_3000_STATES = new Set(["CT", "DE", "ID", "MA", "MD", "ME", "MT", "ND", "NH", "NV", "NY", "OH", "OR", "RI", "VT"]);
+const CREDIT_2000_STATES = new Set(["IA", "IL", "IN", "MI", "NE", "SD", "WV", "WY"]);
+const BLOCKED_R2O_STATES = new Set(["AK", "CA", "HI", "LA", "MN", "NJ", "PA", "WA", "WI"]);
+
+function resolveRent2OwnTier(code: string): Rent2OwnTier {
+  if (BLOCKED_R2O_STATES.has(code)) return "blocked";
+  if (CREDIT_3000_STATES.has(code)) return "credit_3000";
+  if (CREDIT_2000_STATES.has(code)) return "credit_2000";
+  return "full";
+}
+
+const RAW_STATES: Omit<StateRule, "rent2OwnTier">[] = [
   { code: "AL", name: "Alabama", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
   { code: "AK", name: "Alaska", cashOnly: true, caWaBadge: false, freightOrigin: "Stanton, CA", ratePerMile: 3.0 },
   { code: "AZ", name: "Arizona", cashOnly: false, caWaBadge: false, freightOrigin: "Stanton, CA", ratePerMile: 2.3 },
@@ -65,6 +78,11 @@ export const US_STATES: StateRule[] = [
   { code: "WY", name: "Wyoming", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
 ];
 
+export const US_STATES: StateRule[] = RAW_STATES.map((s) => ({
+  ...s,
+  rent2OwnTier: resolveRent2OwnTier(s.code),
+}));
+
 export const CASH_BASE_TRAILER_USD: Record<number, number> = {
   8: 17000,
   10: 18000,
@@ -80,10 +98,12 @@ export const CASH_BASE_TRAILER_USD: Record<number, number> = {
   30: 39000,
 };
 
-export const RENT2OWN_ELIGIBLE_LENGTHS = new Set<number>([12, 16, 20]);
+export const RENT2OWN_ELIGIBLE_LENGTHS = new Set<number>([10, 12, 14, 16, 20]);
 
 export const RENT2OWN_BASE_TRAILER_USD: Record<number, number> = {
+  10: 15600,
   12: 16165,
+  14: 17000,
   16: 18030,
   20: 19905,
 };
@@ -214,6 +234,7 @@ export interface QuoteCalculationInput {
 export interface QuoteCalculationResult {
   stateRule: StateRule;
   rent2OwnEligible: boolean;
+  rent2OwnStateAdjustmentUsd: number;
   cashTrailerBase: number;
   snowconeDiscount: number;
   fireSuppressionCash: number;
@@ -230,11 +251,18 @@ export interface QuoteCalculationResult {
 
 export function calculateKappaQuote(input: QuoteCalculationInput): QuoteCalculationResult {
   const stateRule = US_STATES.find((s) => s.code === input.stateCode) ?? US_STATES[42];
-  const rent2OwnEligible = !stateRule.cashOnly && RENT2OWN_ELIGIBLE_LENGTHS.has(input.lengthFt);
+  const rent2OwnEligible =
+    stateRule.rent2OwnTier !== "blocked" && RENT2OWN_ELIGIBLE_LENGTHS.has(input.lengthFt);
+
+  const rent2OwnStateAdjustmentUsd =
+    stateRule.rent2OwnTier === "credit_3000"
+      ? -3000
+      : stateRule.rent2OwnTier === "credit_2000"
+        ? -2000
+        : 0;
 
   const cashTrailerBase = CASH_BASE_TRAILER_USD[input.lengthFt] ?? 24000;
   const snowconeDiscount = input.trailerKind === "snow_cone" ? 1000 : 0;
-  // En CA y WA el sistema contra incendios ($3,250) ya va incluido en los $20,000 de la insignia HCD
   const fireSuppressionCash =
     input.trailerKind === "kitchen" && input.hasGasEquipment && !stateRule.caWaBadge ? 3250 : 0;
   const caWaBadgeCash = stateRule.caWaBadge ? 20000 : 0;
@@ -268,16 +296,26 @@ export function calculateKappaQuote(input: QuoteCalculationInput): QuoteCalculat
     const propaneCages = input.trailerKind === "kitchen" ? 150 : 0;
     const generatorCage = 75;
     const gps = 250;
-    const fireR2o =
-      input.trailerKind === "kitchen" && input.hasGasEquipment && !stateRule.caWaBadge ? 2000 : 0;
+    const fireR2o = input.trailerKind === "kitchen" && input.hasGasEquipment ? 2000 : 0;
 
     const equipR2o = input.equipmentModelKeys.reduce(
       (sum, key) => sum + (RENT2OWN_FINANCEABLE_EQUIPMENT_USD[key] ?? 0),
       0,
     );
 
-    const financedAmount =
-      r2oBase + sinkPkg + backsplash + hoodPkg + propaneCages + generatorCage + gps + fireR2o + equipR2o;
+    const financedAmount = Math.max(
+      0,
+      r2oBase +
+        sinkPkg +
+        backsplash +
+        hoodPkg +
+        propaneCages +
+        generatorCage +
+        gps +
+        fireR2o +
+        equipR2o +
+        rent2OwnStateAdjustmentUsd,
+    );
 
     const row = findNextRent2OwnRow(financedAmount);
     const minDown = Math.max(0, totalCash - financedAmount);
@@ -289,6 +327,7 @@ export function calculateKappaQuote(input: QuoteCalculationInput): QuoteCalculat
     return {
       stateRule,
       rent2OwnEligible,
+      rent2OwnStateAdjustmentUsd,
       cashTrailerBase,
       snowconeDiscount,
       fireSuppressionCash,
@@ -311,6 +350,7 @@ export function calculateKappaQuote(input: QuoteCalculationInput): QuoteCalculat
   return {
     stateRule,
     rent2OwnEligible,
+    rent2OwnStateAdjustmentUsd,
     cashTrailerBase,
     snowconeDiscount,
     fireSuppressionCash,
