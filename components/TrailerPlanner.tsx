@@ -426,9 +426,6 @@ function frontIndicator(rotation: number) {
 }
 
 export function TrailerPlanner() {
-  // =========================================================================
-  // 1. TODOS LOS HOOKS SIEMPRE AL INICIO (NUNCA DESPUÉS DE UN RETURN)
-  // =========================================================================
   const legacyShared3D = useMemo<Shared3DPayload | null>(() => {
     if (typeof window === "undefined") return null;
     const param = new URLSearchParams(window.location.search).get("share3d");
@@ -630,9 +627,6 @@ export function TrailerPlanner() {
     return zones;
   }, [items, length]);
 
-  // =========================================================================
-  // 2. RETURNS CONDICIONALES (YA CON TODOS LOS HOOKS EJECUTADOS ARRIBA)
-  // =========================================================================
   const activeShared3D = remoteShared3D ?? legacyShared3D;
 
   if (loadingShared3D) {
@@ -681,7 +675,50 @@ export function TrailerPlanner() {
       : { id: "win-1", offsetFt: 5.5, widthFt: 4, heightFt: DEFAULT_WINDOW_HEIGHT_FT, sillHeightFt: DEFAULT_WINDOW_SILL_FT };
 
     return (
+      <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#0a0b0e] text-zinc-100 lg:h-screen lg:overflow-hidden">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-[#0f1013] px-4 py-3 sm:px-6">
+          <div>
+            <p className="text-[10px] font-bold tracking-[0.2em] text-zinc-400">KAPPA FOOD TRAILERS</p>
+            <h1 className="text-base font-extrabold text-white">
+              {activeShared3D.length}ft Enclosed Kitchen Ready
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-zinc-400">
+              Para: <strong className="text-white">{activeShared3D.clientName || "Cliente"}</strong>
+            </span>
+            <span className="rounded-full bg-white px-3 py-1 text-[10px] font-black text-black">
+              SOLO VISTA 3D
+            </span>
+          </div>
+        </header>
 
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_340px] lg:overflow-hidden">
+          <main className="relative h-[360px] w-full shrink-0 p-3 sm:h-[460px] sm:p-4 lg:h-full lg:overflow-hidden">
+            <TrailerViewer3D
+              items={hydratedItems}
+              length={activeShared3D.length}
+              door={door}
+              porch={porch}
+              windows={activeShared3D.windows}
+              tvItems={hydratedItems.filter((i) => i.type === "tv_ext" && i.placement === "wall")}
+              selectedWindowId={sharedWin.id}
+              servingWindow={sharedWin}
+            />
+          </main>
+
+          <aside className="flex flex-col border-t border-zinc-800 bg-[#0f1013] p-4 sm:p-5 lg:h-full lg:overflow-y-auto lg:border-l lg:border-t-0">
+            <p className="text-[10px] font-bold tracking-[0.2em] text-zinc-400">RESUMEN DEL EQUIPO</p>
+            <h2 className="mt-0.5 text-sm font-extrabold text-white">
+              {activeShared3D.length}ft Enclosed Kitchen Ready
+            </h2>
+            <div className="mt-4 flex-1 space-y-2 overflow-y-auto">
+              {summaryList.map((row) => (
+                <div
+                  key={row.name}
+                  className="flex items-center justify-between rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2.5"
+                >
+                  <div>
                     <div className="text-xs font-bold text-white">{row.name}</div>
                     <div className="text-[10px] uppercase tracking-wider text-zinc-400">{row.category}</div>
                   </div>
@@ -701,9 +738,6 @@ export function TrailerPlanner() {
     );
   }
 
-  // =========================================================================
-  // 3. LÓGICA DEL CONFIGURADOR PRINCIPAL
-  // =========================================================================
   const sinkRule: SinkRuleRegion = stateCode === "CA" || stateCode === "WA" ? "ca_wa_24" : "rest_us_18";
   const selected = items.find((i) => i.id === selectedId) ?? null;
   const activeWindowRaw = windows.find((w) => w.id === selectedWindowId) ?? windows[0] ?? null;
