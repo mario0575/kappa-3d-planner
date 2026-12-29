@@ -28,7 +28,7 @@ const BASE_ROWS = [
 ];
 
 const EQUIP_ROWS = [
-  { key: "mesa_fria_kms29", label: "6' Window Prep table", costOverride: 260 },
+  { key: "window_prep_table", label: "6' Window Prep table", costOverride: 260 },
   { key: "plancha_2ft", label: "2' Griddle" },
   { key: "plancha_3ft", label: "3' Griddle" },
   { key: "plancha_4ft", label: "4' Griddle" },
@@ -67,9 +67,9 @@ export function Rent2OwnSheetModal({
 
   const getRowQty = (key: string) => {
     if (key === "gps") return gpsQty;
-    if (key === "mesa_fria_kms29") {
-      const fromPlan = equipmentCounts[key] ?? 0;
-      return fromPlan > 0 ? fromPlan : Math.max(1, windowCount);
+    if (key === "window_prep_table") {
+      const fromCounts = equipmentCounts[key] ?? 0;
+      return fromCounts > 0 ? fromCounts : Math.max(1, windowCount);
     }
     return equipmentCounts[key] ?? 0;
   };
@@ -92,6 +92,8 @@ export function Rent2OwnSheetModal({
   const fireSubtotal = fireQty * 2000;
   const grossTotal = baseSubtotal + extrasSubtotal + equipSubtotal + fireSubtotal;
   const stateAdj = quote.rent2OwnStateAdjustmentUsd;
+  const sheetFinancedAmount = Math.max(0, grossTotal + stateAdj);
+  const sheetDownPayment = Math.max(0, quote.totalCash - sheetFinancedAmount);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-2 print:static print:bg-white print:p-0">
@@ -403,7 +405,7 @@ export function Rent2OwnSheetModal({
                     FINANCED AMOUNT
                   </td>
                   <td className="border border-slate-600 px-1.5 py-1 text-right">
-                    {formatMoneyUsd(quote.financedAmount)}
+                    {formatMoneyUsd(sheetFinancedAmount)}
                   </td>
                 </tr>
                 <tr className="bg-[#ffa500] font-black">
@@ -419,7 +421,7 @@ export function Rent2OwnSheetModal({
                     DOWN PAYMENT
                   </td>
                   <td className="border border-slate-600 px-1.5 py-1 text-right">
-                    {formatMoneyUsd(quote.downPaymentUsd)}
+                    {formatMoneyUsd(sheetDownPayment)}
                   </td>
                 </tr>
               </tbody>
