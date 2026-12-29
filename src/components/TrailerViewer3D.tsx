@@ -1577,24 +1577,17 @@ export function TrailerViewer3D({
 
   return (
     <section className="overflow-hidden rounded-lg border border-zinc-800 bg-[#12141a] text-zinc-100" data-viewer-root>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 bg-[#171a21] px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="border-b border-zinc-800 bg-[#171a21] px-3 py-2 sm:px-4 sm:py-3">
+        <div className="grid grid-cols-2 items-center gap-1.5 sm:flex sm:flex-wrap sm:justify-between sm:gap-3">
           <button
             type="button"
             onClick={() => {
               setCameraPreset("default");
               setInterior((v) => !v);
             }}
-            className="rounded-md bg-red-600 px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-red-700"
+            className="w-full rounded-md bg-red-600 px-2.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 sm:w-auto sm:px-4 sm:text-sm"
           >
             {interior ? "VER EXTERIOR" : "VER INTERIOR"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setOpenDoors((v) => !v)}
-            className="rounded-md border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-bold text-zinc-100 shadow-sm transition hover:bg-zinc-800"
-          >
-            {openDoors ? "CERRAR PUERTA Y VENTANA" : "ABRIR PUERTA Y VENTANA"}
           </button>
           <button
             type="button"
@@ -1602,7 +1595,7 @@ export function TrailerViewer3D({
               setInterior(false);
               setCameraPreset((p) => (p === "fenders" ? "default" : "fenders"));
             }}
-            className={`rounded-md border px-3 py-2 text-sm font-bold shadow-sm transition ${
+            className={`w-full rounded-md border px-2.5 py-2 text-xs font-bold shadow-sm transition sm:w-auto sm:px-3 sm:text-sm ${
               cameraPreset === "fenders"
                 ? "border-amber-500 bg-amber-500 text-black"
                 : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:bg-zinc-800"
@@ -1610,26 +1603,33 @@ export function TrailerViewer3D({
           >
             {cameraPreset === "fenders" ? "VISTA GENERAL" : "VISTA POLVERAS"}
           </button>
-          <span className="text-xs font-medium text-zinc-300">
+          <button
+            type="button"
+            onClick={() => setOpenDoors((v) => !v)}
+            className="w-full rounded-md border border-zinc-700 bg-zinc-900 px-2 py-2 text-[11px] font-bold leading-tight text-zinc-100 shadow-sm transition hover:bg-zinc-800 sm:w-auto sm:px-4 sm:text-sm"
+          >
+            {openDoors ? "CERRAR PUERTA Y VENTANA" : "ABRIR PUERTA Y VENTANA"}
+          </button>
+          <div className="flex w-full items-center gap-1.5 sm:w-auto sm:gap-2">
+            <label htmlFor="body-color" className="text-[11px] font-bold tracking-wider text-zinc-400 sm:text-xs">
+              COLOR
+            </label>
+            <select
+              id="body-color"
+              value={bodyColor}
+              onChange={(e) => setBodyColor(e.target.value as BodyColor)}
+              className="min-w-0 flex-1 rounded-md border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs text-zinc-100 sm:flex-none sm:px-3 sm:py-2 sm:text-sm"
+            >
+              {Object.entries(BODY_COLORS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <span className="col-span-2 text-center text-[11px] font-medium text-zinc-300 sm:w-auto sm:text-left sm:text-xs">
             {length} × 8.5 ft · {axleCount} ejes · {items.length} equipo(s) · {windowsList.length} ventana(s)
           </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="body-color" className="text-xs font-bold tracking-wider text-zinc-400">
-            COLOR
-          </label>
-          <select
-            id="body-color"
-            value={bodyColor}
-            onChange={(e) => setBodyColor(e.target.value as BodyColor)}
-            className="rounded-md border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100"
-          >
-            {Object.entries(BODY_COLORS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.label}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
@@ -1754,7 +1754,7 @@ export function TrailerViewer3D({
             <ReadySignal />
           </Canvas>
         </ViewerErrorBoundary>
-        <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-zinc-900/90 px-3 py-1.5 text-xs text-zinc-200 shadow-sm">
+        <p className="pointer-events-none absolute bottom-3 left-1/2 max-w-[92%] -translate-x-1/2 truncate rounded-md bg-zinc-900/90 px-3 py-1.5 text-[10px] text-zinc-200 shadow-sm sm:text-xs">
           Arrastra para rotar 360° · rueda para zoom · clic derecho para desplazar
         </p>
       </div>
