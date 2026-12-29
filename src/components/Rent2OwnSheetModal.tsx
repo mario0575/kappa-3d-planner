@@ -5,6 +5,7 @@ import {
   QuoteCalculationResult,
   TrailerKind,
   formatMoneyUsd,
+  formatWholeUsd,
 } from "../lib/kappa-quote";
 
 interface Rent2OwnSheetModalProps {
@@ -121,7 +122,7 @@ export function Rent2OwnSheetModal({
         </div>
 
         <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[540px_1fr]">
-          {/* TABLA IZQUIERDA */}
+          {/* TABLA IZQUIERDA (VALORES FIJOS DE REFERENCIA) */}
           <div className="flex border border-slate-500">
             <div className="flex w-20 shrink-0 flex-col justify-between border-r border-slate-500 text-center font-bold">
               <div className="flex flex-1 items-center justify-center bg-[#f39c9e] px-1">
@@ -145,13 +146,12 @@ export function Rent2OwnSheetModal({
               <tbody>
                 {RENT2OWN_TABLE.map((row) => {
                   const active = quote.rent2OwnRow?.approvedAmount === row.approvedAmount;
-                  const approxCash = Math.round(row.approvedAmount * 1.375);
                   return (
                     <tr
                       key={row.approvedAmount}
                       className={`border-b border-slate-200 ${active ? "font-black" : ""}`}
                     >
-                      <td className="px-1 py-[1.5px]">{formatMoneyUsd(row.approvedAmount)}</td>
+                      <td className="px-1 py-[1.5px]">{formatWholeUsd(row.approvedAmount)}</td>
                       <td className="px-1 py-[1.5px] text-right">${row.wk104}</td>
                       <td
                         className={`px-1 py-[1.5px] text-right ${
@@ -161,7 +161,7 @@ export function Rent2OwnSheetModal({
                         ${row.wk156}
                       </td>
                       <td className="px-1 py-[1.5px] text-right">${row.wk208}</td>
-                      <td className="px-1 py-[1.5px] text-right">{formatMoneyUsd(approxCash)}</td>
+                      <td className="px-1 py-[1.5px] text-right">{formatWholeUsd(row.cashPrice)}</td>
                     </tr>
                   );
                 })}
