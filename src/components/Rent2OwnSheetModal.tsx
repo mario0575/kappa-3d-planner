@@ -16,6 +16,7 @@ interface Rent2OwnSheetModalProps {
   equipmentCounts: Record<string, number>;
   hasGasEquipment: boolean;
   quote: QuoteCalculationResult;
+  windowCount?: number;
 }
 
 const BASE_ROWS = [
@@ -51,6 +52,7 @@ export function Rent2OwnSheetModal({
   equipmentCounts,
   hasGasEquipment,
   quote,
+  windowCount = 1,
 }: Rent2OwnSheetModalProps) {
   if (!open) return null;
 
@@ -63,6 +65,15 @@ export function Rent2OwnSheetModal({
   const gpsQty = 1;
   const fireQty = isKitchen && hasGasEquipment ? 1 : 0;
 
+  const getRowQty = (key: string) => {
+    if (key === "gps") return gpsQty;
+    if (key === "mesa_fria_kms29") {
+      const fromPlan = equipmentCounts[key] ?? 0;
+      return fromPlan > 0 ? fromPlan : Math.max(1, windowCount);
+    }
+    return equipmentCounts[key] ?? 0;
+  };
+
   const extrasSubtotal =
     sink64Qty * 1200 +
     sink94Qty * 1300 +
@@ -71,14 +82,11 @@ export function Rent2OwnSheetModal({
     propaneCageQty * 75 +
     genCageQty * 75;
 
-  const equipSubtotal =
-    gpsQty * 250 +
-    EQUIP_ROWS.reduce((acc, r) => {
-      if (r.key === "gps") return acc;
-      const qty = equipmentCounts[r.key] ?? 0;
-      const unit = r.costOverride ?? RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0;
-      return acc + qty * unit;
-    }, 0);
+  const equipSubtotal = EQUIP_ROWS.reduce((acc, r) => {
+    const qty = getRowQty(r.key);
+    const unit = r.costOverride ?? RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0;
+    return acc + qty * unit;
+  }, 0);
 
   const baseSubtotal = RENT2OWN_BASE_TRAILER_USD[lengthFt] ?? 0;
   const fireSubtotal = fireQty * 2000;
@@ -207,7 +215,7 @@ export function Rent2OwnSheetModal({
                   <td colSpan={2} className="border border-slate-700 px-2 py-0.5 text-center">
                     Trailer 12'
                   </td>
-                  <td className="bg-white border border-slate-300 px-1.5 py-0.5 text-right text-slate-900">
+                  <td className="border border-slate-300 bg-white px-1.5 py-0.5 text-right text-slate-900">
                     $0.00
                   </td>
                 </tr>
@@ -224,7 +232,7 @@ export function Rent2OwnSheetModal({
                   <td colSpan={2} className="border border-slate-700 px-2 py-0.5 text-center">
                     Trailer 16'
                   </td>
-                  <td className="bg-white border border-slate-300 px-1.5 py-0.5 text-right text-slate-900">
+                  <td className="border border-slate-300 bg-white px-1.5 py-0.5 text-right text-slate-900">
                     $0.00
                   </td>
                 </tr>
@@ -241,7 +249,7 @@ export function Rent2OwnSheetModal({
                   <td colSpan={2} className="border border-slate-700 px-2 py-0.5 text-center">
                     Trailer 20'
                   </td>
-                  <td className="bg-white border border-slate-300 px-1.5 py-0.5 text-right text-slate-900">
+                  <td className="border border-slate-300 bg-white px-1.5 py-0.5 text-right text-slate-900">
                     $0.00
                   </td>
                 </tr>
@@ -258,7 +266,7 @@ export function Rent2OwnSheetModal({
                   <td colSpan={2} className="border border-slate-700 px-2 py-0.5 text-center">
                     Installed
                   </td>
-                  <td className="bg-white border border-slate-300 px-1.5 py-0.5 text-right text-slate-900">
+                  <td className="border border-slate-300 bg-white px-1.5 py-0.5 text-right text-slate-900">
                     $0.00
                   </td>
                 </tr>
@@ -338,7 +346,7 @@ export function Rent2OwnSheetModal({
               </thead>
               <tbody>
                 {EQUIP_ROWS.map((r) => {
-                  const qty = r.key === "gps" ? gpsQty : (equipmentCounts[r.key] ?? 0);
+                  const qty = getRowQty(r.key);
                   const unit = r.costOverride ?? RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0;
                   return (
                     <tr key={r.key} className={qty > 0 ? "bg-slate-100 font-semibold" : ""}>
