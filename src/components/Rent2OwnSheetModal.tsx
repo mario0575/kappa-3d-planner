@@ -27,7 +27,7 @@ const BASE_ROWS = [
 ];
 
 const EQUIP_ROWS = [
-  { key: "mesa_fria_kms29", label: "6' Window Prep table" },
+  { key: "mesa_fria_kms29", label: "6' Window Prep table", costOverride: 260 },
   { key: "plancha_2ft", label: "2' Griddle" },
   { key: "plancha_3ft", label: "3' Griddle" },
   { key: "plancha_4ft", label: "4' Griddle" },
@@ -75,11 +75,9 @@ export function Rent2OwnSheetModal({
     gpsQty * 250 +
     EQUIP_ROWS.reduce((acc, r) => {
       if (r.key === "gps") return acc;
-      return (
-        acc +
-        (equipmentCounts[r.key] ?? 0) *
-          (RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0)
-      );
+      const qty = equipmentCounts[r.key] ?? 0;
+      const unit = r.costOverride ?? RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0;
+      return acc + qty * unit;
     }, 0);
 
   const baseSubtotal = RENT2OWN_BASE_TRAILER_USD[lengthFt] ?? 0;
@@ -113,7 +111,7 @@ export function Rent2OwnSheetModal({
         </div>
 
         <div className="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[540px_1fr]">
-          {/* TABLA IZQUIERDA (FORMATO FINANCIERA) */}
+          {/* TABLA IZQUIERDA */}
           <div className="flex border border-slate-500">
             <div className="flex w-20 shrink-0 flex-col justify-between border-r border-slate-500 text-center font-bold">
               <div className="flex flex-1 items-center justify-center bg-[#f39c9e] px-1">
@@ -161,7 +159,7 @@ export function Rent2OwnSheetModal({
             </table>
           </div>
 
-          {/* HOJA DERECHA (FORMATO FINANCIERA) */}
+          {/* HOJA DERECHA */}
           <div className="space-y-2 font-mono text-[9.5px]">
             <table className="w-full border-collapse border border-slate-500">
               <thead>
@@ -204,6 +202,67 @@ export function Rent2OwnSheetModal({
                 </tr>
               </thead>
               <tbody>
+                <tr className="bg-black font-bold text-white">
+                  <td className="border border-slate-700 px-1 py-0.5" />
+                  <td colSpan={2} className="border border-slate-700 px-2 py-0.5 text-center">
+                    Trailer 12'
+                  </td>
+                  <td className="bg-white border border-slate-300 px-1.5 py-0.5 text-right text-slate-900">
+                    $0.00
+                  </td>
+                </tr>
+                <tr>
+                  <td className="border border-slate-300 px-1 py-0.5 text-center">
+                    {lengthFt === 12 ? 1 : ""}
+                  </td>
+                  <td className="border border-slate-300 px-2 py-0.5">Exterior Color T12'</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$0.00</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$0.00</td>
+                </tr>
+                <tr className="bg-black font-bold text-white">
+                  <td className="border border-slate-700 px-1 py-0.5" />
+                  <td colSpan={2} className="border border-slate-700 px-2 py-0.5 text-center">
+                    Trailer 16'
+                  </td>
+                  <td className="bg-white border border-slate-300 px-1.5 py-0.5 text-right text-slate-900">
+                    $0.00
+                  </td>
+                </tr>
+                <tr>
+                  <td className="border border-slate-300 px-1 py-0.5 text-center">
+                    {lengthFt === 16 ? 1 : ""}
+                  </td>
+                  <td className="border border-slate-300 px-2 py-0.5">Exterior Color T16'</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$0.00</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$0.00</td>
+                </tr>
+                <tr className="bg-black font-bold text-white">
+                  <td className="border border-slate-700 px-1 py-0.5" />
+                  <td colSpan={2} className="border border-slate-700 px-2 py-0.5 text-center">
+                    Trailer 20'
+                  </td>
+                  <td className="bg-white border border-slate-300 px-1.5 py-0.5 text-right text-slate-900">
+                    $0.00
+                  </td>
+                </tr>
+                <tr>
+                  <td className="border border-slate-300 px-1 py-0.5 text-center">
+                    {lengthFt === 20 ? 1 : ""}
+                  </td>
+                  <td className="border border-slate-300 px-2 py-0.5">Exterior Color T20'</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$0.00</td>
+                  <td className="border border-slate-300 px-1.5 py-0.5 text-right">$0.00</td>
+                </tr>
+                <tr className="bg-black font-bold text-white">
+                  <td className="border border-slate-700 px-1 py-0.5" />
+                  <td colSpan={2} className="border border-slate-700 px-2 py-0.5 text-center">
+                    Installed
+                  </td>
+                  <td className="bg-white border border-slate-300 px-1.5 py-0.5 text-right text-slate-900">
+                    $0.00
+                  </td>
+                </tr>
+
                 <tr>
                   <td className="border border-slate-300 px-1 py-0.5 text-center">{sink64Qty || ""}</td>
                   <td className="border border-slate-300 px-2 py-0.5">Complete Sink Package 64"</td>
@@ -280,7 +339,7 @@ export function Rent2OwnSheetModal({
               <tbody>
                 {EQUIP_ROWS.map((r) => {
                   const qty = r.key === "gps" ? gpsQty : (equipmentCounts[r.key] ?? 0);
-                  const unit = RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0;
+                  const unit = r.costOverride ?? RENT2OWN_FINANCEABLE_EQUIPMENT_USD[r.key] ?? 0;
                   return (
                     <tr key={r.key} className={qty > 0 ? "bg-slate-100 font-semibold" : ""}>
                       <td className="border border-slate-300 px-1 py-0.5 text-center">{qty || ""}</td>
