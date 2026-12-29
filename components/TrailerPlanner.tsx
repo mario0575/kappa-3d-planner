@@ -694,7 +694,7 @@ export function TrailerPlanner() {
         </header>
 
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_340px] lg:overflow-hidden">
-          <main className="relative h-[360px] w-full shrink-0 p-3 sm:h-[460px] sm:p-4 lg:h-full lg:overflow-hidden">
+          <main className="relative h-[640px] w-full shrink-0 p-3 sm:h-[680px] sm:p-4 lg:h-full lg:overflow-hidden">
             <TrailerViewer3D
               items={hydratedItems}
               length={activeShared3D.length}
