@@ -599,6 +599,7 @@ export function TrailerPlanner() {
   }, [quote.rent2OwnEligible, paymentMode]);
 
   const pdfLineItems = useMemo<QuoteLineItem[]>(() => {
+    const isCaOrWaBadgeState = stateCode === "CA" || stateCode === "WA";
     const lines: QuoteLineItem[] = [
       {
         qty: 1,
@@ -606,7 +607,7 @@ export function TrailerPlanner() {
         unitUsd: quote.cashTrailerBase - quote.snowconeDiscount + hiddenCostUsd,
       },
     ];
-    if (quote.fireSuppressionCash > 0) {
+    if (quote.fireSuppressionCash > 0 && !isCaOrWaBadgeState) {
       lines.push({ qty: 1, name: "Sistema Contra Incendios", unitUsd: quote.fireSuppressionCash });
     }
     if (quote.caWaBadgeCash > 0) {
@@ -633,7 +634,7 @@ export function TrailerPlanner() {
       lines.push({ qty: 1, name: "Descuento del Vendedor", unitUsd: -sellerDiscountUsd });
     }
     return lines;
-  }, [length, trailerType, quote, hiddenCostUsd, userEquipment, sellerDiscountUsd]);
+  }, [length, trailerType, stateCode, quote, hiddenCostUsd, userEquipment, sellerDiscountUsd]);
 
   const hoodZones = useMemo(() => {
     const zones: { side: "back" | "front"; x: number; w: number; d: number }[] = [];
