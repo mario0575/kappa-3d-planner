@@ -29,6 +29,7 @@ const AXLE_SPACING_FT = 2.75;
 const SINGLE_HUNG_MAX_FT = 3.1;
 const EXTRACTOR_MODEL_KEY = "extractor_centrifugo";
 const INTERIOR_WHITE_COLOR = "#f2f4f5";
+const INTERIOR_STAINLESS_COLOR = "#c7ced4";
 
 const BODY_COLORS = {
   white: { label: "Blanco", color: "#e7e8e5", metalness: 0.3, roughness: 0.42 },
@@ -137,11 +138,23 @@ function BodyPanel({
   );
 }
 
-function InteriorWhitePanel({ size, position }: { size: Vec3; position: Vec3 }) {
+function InteriorWhitePanel({
+  size,
+  position,
+  isCalifornia = false,
+}: {
+  size: Vec3;
+  position: Vec3;
+  isCalifornia?: boolean;
+}) {
   return (
     <mesh position={position} castShadow receiveShadow>
       <boxGeometry args={size} />
-      <meshStandardMaterial color={INTERIOR_WHITE_COLOR} metalness={0.05} roughness={0.62} />
+      <meshStandardMaterial
+        color={isCalifornia ? INTERIOR_STAINLESS_COLOR : INTERIOR_WHITE_COLOR}
+        metalness={isCalifornia ? 0.88 : 0.05}
+        roughness={isCalifornia ? 0.25 : 0.62}
+      />
     </mesh>
   );
 }
@@ -497,9 +510,11 @@ function ExteriorFender({
 function FloorWithWheelNotches({
   lengthFt,
   floorTexture,
+  isCalifornia = false,
 }: {
   lengthFt: number;
   floorTexture: THREE.DataTexture;
+  isCalifornia?: boolean;
 }) {
   const length = lengthFt * FEET_TO_METERS;
   const width = TRAILER_WIDTH_FT * FEET_TO_METERS;
@@ -513,11 +528,20 @@ function FloorWithWheelNotches({
   const rearLen = Math.max(0, wellStart - -length / 2);
   const frontLen = Math.max(0, length / 2 - wellEnd);
 
+  const floorColor = isCalifornia ? "#bcc4ca" : "#363b40";
+  const floorMetalness = isCalifornia ? 0.78 : 0.55;
+  const floorRoughness = isCalifornia ? 0.34 : 0.48;
+
   return (
     <group>
       <mesh position={[0, -0.07, 0]} receiveShadow castShadow>
         <boxGeometry args={[length, 0.14, centerW]} />
-        <meshStandardMaterial map={floorTexture} color="#363b40" metalness={0.55} roughness={0.48} />
+        <meshStandardMaterial
+          map={floorTexture}
+          color={floorColor}
+          metalness={floorMetalness}
+          roughness={floorRoughness}
+        />
       </mesh>
       {[-1, 1].map((side) => {
         const zSide = side * (width / 2 - wellDepthZ / 2);
@@ -526,13 +550,23 @@ function FloorWithWheelNotches({
             {rearLen > 0.02 && (
               <mesh position={[-length / 2 + rearLen / 2, -0.07, zSide]} receiveShadow castShadow>
                 <boxGeometry args={[rearLen, 0.14, wellDepthZ]} />
-                <meshStandardMaterial map={floorTexture} color="#363b40" metalness={0.55} roughness={0.48} />
+                <meshStandardMaterial
+                  map={floorTexture}
+                  color={floorColor}
+                  metalness={floorMetalness}
+                  roughness={floorRoughness}
+                />
               </mesh>
             )}
             {frontLen > 0.02 && (
               <mesh position={[wellEnd + frontLen / 2, -0.07, zSide]} receiveShadow castShadow>
                 <boxGeometry args={[frontLen, 0.14, wellDepthZ]} />
-                <meshStandardMaterial map={floorTexture} color="#363b40" metalness={0.55} roughness={0.48} />
+                <meshStandardMaterial
+                  map={floorTexture}
+                  color={floorColor}
+                  metalness={floorMetalness}
+                  roughness={floorRoughness}
+                />
               </mesh>
             )}
           </group>
@@ -542,7 +576,15 @@ function FloorWithWheelNotches({
   );
 }
 
-function InteriorWheelWells({ lengthFt, floorTexture }: { lengthFt: number; floorTexture: THREE.DataTexture }) {
+function InteriorWheelWells({
+  lengthFt,
+  floorTexture,
+  isCalifornia = false,
+}: {
+  lengthFt: number;
+  floorTexture: THREE.DataTexture;
+  isCalifornia?: boolean;
+}) {
   const length = lengthFt * FEET_TO_METERS;
   const width = TRAILER_WIDTH_FT * FEET_TO_METERS;
   const axleCenter = -length * 0.1;
@@ -552,14 +594,31 @@ function InteriorWheelWells({ lengthFt, floorTexture }: { lengthFt: number; floo
       {[-1, 1].map((side) => (
         <mesh key={side} position={[axleCenter, 0.12, side * (width / 2 - 0.13)]} castShadow receiveShadow>
           <boxGeometry args={[fenderLengthM, 0.24, 0.26]} />
-          <meshStandardMaterial map={floorTexture} color="#363b40" metalness={0.55} roughness={0.48} />
+          <meshStandardMaterial
+            map={floorTexture}
+            color={isCalifornia ? "#bcc4ca" : "#363b40"}
+            metalness={isCalifornia ? 0.78 : 0.55}
+            roughness={isCalifornia ? 0.34 : 0.48}
+          />
         </mesh>
       ))}
     </group>
   );
 }
 
-function AccessDoor3D({ door, lengthFt, isOpen, body }: { door: DoorPlacement; lengthFt: number; isOpen: boolean; body: (typeof BODY_COLORS)[BodyColor] }) {
+function AccessDoor3D({
+  door,
+  lengthFt,
+  isOpen,
+  body,
+  isCalifornia = false,
+}: {
+  door: DoorPlacement;
+  lengthFt: number;
+  isOpen: boolean;
+  body: (typeof BODY_COLORS)[BodyColor];
+  isCalifornia?: boolean;
+}) {
   const leafRef = useRef<THREE.Group>(null);
   const length = lengthFt * FEET_TO_METERS;
   const doorW = (door.widthFt ?? 3.0) * FEET_TO_METERS;
@@ -584,14 +643,30 @@ function AccessDoor3D({ door, lengthFt, isOpen, body }: { door: DoorPlacement; l
       <SteelBox size={[WALL_T + 0.04, frameT, doorW + frameT]} position={[0, doorH + frameT / 2, 0]} color="#262a2e" metalness={0.6} roughness={0.4} />
       <group ref={leafRef} position={[0, 0, -leafW / 2]}>
         <BodyPanel body={body} size={[leafThick / 2, doorH, leafW]} position={[isLeft ? -leafThick / 4 : leafThick / 4, doorH / 2, leafW / 2]} />
-        <InteriorWhitePanel size={[leafThick / 2, doorH, leafW]} position={[isLeft ? leafThick / 4 : -leafThick / 4, doorH / 2, leafW / 2]} />
+        <InteriorWhitePanel
+          size={[leafThick / 2, doorH, leafW]}
+          position={[isLeft ? leafThick / 4 : -leafThick / 4, doorH / 2, leafW / 2]}
+          isCalifornia={isCalifornia}
+        />
         <SteelBox size={[0.11, 0.14, 0.045]} position={[isLeft ? -0.04 : 0.04, 1.0, leafW * 0.85]} color="#1d2024" />
       </group>
     </group>
   );
 }
 
-function PorchStructure3D({ porch, lengthFt, isOpen, body }: { porch: PorchConfig; lengthFt: number; isOpen: boolean; body: (typeof BODY_COLORS)[BodyColor] }) {
+function PorchStructure3D({
+  porch,
+  lengthFt,
+  isOpen,
+  body,
+  isCalifornia = false,
+}: {
+  porch: PorchConfig;
+  lengthFt: number;
+  isOpen: boolean;
+  body: (typeof BODY_COLORS)[BodyColor];
+  isCalifornia?: boolean;
+}) {
   const dividerDoorRef = useRef<THREE.Group>(null);
   const accessDoorRef = useRef<THREE.Group>(null);
 
@@ -631,12 +706,12 @@ function PorchStructure3D({ porch, lengthFt, isOpen, body }: { porch: PorchConfi
 
   return (
     <group>
-      {divStart > 0.02 && <InteriorWhitePanel size={[WALL_T, WALL_HEIGHT, divStart]} position={[wallX, WALL_HEIGHT / 2, -halfW + divStart / 2]} />}
-      {width - divEnd > 0.02 && <InteriorWhitePanel size={[WALL_T, WALL_HEIGHT, width - divEnd]} position={[wallX, WALL_HEIGHT / 2, -halfW + divEnd + (width - divEnd) / 2]} />}
-      <InteriorWhitePanel size={[WALL_T, headerH, divDoorW]} position={[wallX, doorH + headerH / 2, -halfW + divStart + divDoorW / 2]} />
+      {divStart > 0.02 && <InteriorWhitePanel isCalifornia={isCalifornia} size={[WALL_T, WALL_HEIGHT, divStart]} position={[wallX, WALL_HEIGHT / 2, -halfW + divStart / 2]} />}
+      {width - divEnd > 0.02 && <InteriorWhitePanel isCalifornia={isCalifornia} size={[WALL_T, WALL_HEIGHT, width - divEnd]} position={[wallX, WALL_HEIGHT / 2, -halfW + divEnd + (width - divEnd) / 2]} />}
+      <InteriorWhitePanel isCalifornia={isCalifornia} size={[WALL_T, headerH, divDoorW]} position={[wallX, doorH + headerH / 2, -halfW + divStart + divDoorW / 2]} />
 
       <group ref={dividerDoorRef} position={[wallX, 0, -halfW + divStart]}>
-        <SteelBox size={[0.045, doorH, divLeafW]} position={[0, doorH / 2, divLeafW / 2]} color={INTERIOR_WHITE_COLOR} metalness={0.08} roughness={0.55} />
+        <SteelBox size={[0.045, doorH, divLeafW]} position={[0, doorH / 2, divLeafW / 2]} color={isCalifornia ? INTERIOR_STAINLESS_COLOR : INTERIOR_WHITE_COLOR} metalness={isCalifornia ? 0.88 : 0.08} roughness={isCalifornia ? 0.25 : 0.55} />
         <SteelBox size={[0.09, 0.14, 0.04]} position={[0.03, 1.0, divLeafW * 0.85]} color="#1d2024" />
       </group>
 
@@ -665,7 +740,7 @@ function PorchStructure3D({ porch, lengthFt, isOpen, body }: { porch: PorchConfi
           <SteelBox size={[WALL_T + 0.04, frameT, accDoorW + frameT]} position={[0, doorH + frameT / 2, 0]} color="#262a2e" />
           <group ref={accessDoorRef} position={[0, 0, accLeafW / 2]}>
             <BodyPanel body={body} size={[leafThick / 2, doorH, accLeafW]} position={[-leafThick / 4, doorH / 2, -accLeafW / 2]} />
-            <InteriorWhitePanel size={[leafThick / 2, doorH, accLeafW]} position={[leafThick / 4, doorH / 2, -accLeafW / 2]} />
+            <InteriorWhitePanel isCalifornia={isCalifornia} size={[leafThick / 2, doorH, accLeafW]} position={[leafThick / 4, doorH / 2, -accLeafW / 2]} />
             <SteelBox size={[0.11, 0.14, 0.045]} position={[-0.04, 1.0, -accLeafW * 0.85]} color="#1d2024" />
           </group>
         </group>
@@ -676,7 +751,7 @@ function PorchStructure3D({ porch, lengthFt, isOpen, body }: { porch: PorchConfi
           <SteelBox size={[accDoorW + frameT, frameT, WALL_T + 0.04]} position={[0, doorH + frameT / 2, 0]} color="#262a2e" />
           <group ref={accessDoorRef} position={[accLeafW / 2, 0, 0]}>
             <BodyPanel body={body} size={[accLeafW, doorH, leafThick / 2]} position={[-accLeafW / 2, doorH / 2, leafThick / 4]} />
-            <InteriorWhitePanel size={[accLeafW, doorH, leafThick / 2]} position={[-accLeafW / 2, doorH / 2, -leafThick / 4]} />
+            <InteriorWhitePanel isCalifornia={isCalifornia} size={[accLeafW, doorH, leafThick / 2]} position={[-accLeafW / 2, doorH / 2, -leafThick / 4]} />
             <SteelBox size={[0.045, 0.14, 0.11]} position={[-accLeafW * 0.85, 1.0, 0.04]} color="#1d2024" />
           </group>
         </group>
@@ -962,9 +1037,32 @@ function Chassis({ lengthFt, items }: { lengthFt: number; items: Equipment[] }) 
   );
 }
 
-function Roof({ lengthFt, body }: { lengthFt: number; body: (typeof BODY_COLORS)[BodyColor] }) {
+function Roof({
+  lengthFt,
+  body,
+  interior = false,
+  isCalifornia = false,
+}: {
+  lengthFt: number;
+  body: (typeof BODY_COLORS)[BodyColor];
+  interior?: boolean;
+  isCalifornia?: boolean;
+}) {
   const length = lengthFt * FEET_TO_METERS;
   const width = TRAILER_WIDTH_FT * FEET_TO_METERS;
+  if (interior) {
+    return (
+      <mesh position={[0, WALL_HEIGHT - 0.015, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[length, width]} />
+        <meshStandardMaterial
+          color={isCalifornia ? INTERIOR_STAINLESS_COLOR : INTERIOR_WHITE_COLOR}
+          metalness={isCalifornia ? 0.88 : 0.05}
+          roughness={isCalifornia ? 0.25 : 0.62}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+    );
+  }
   return (
     <BodyPanel
       body={body}
@@ -1447,6 +1545,7 @@ function TrailerModel({
   bodyColor,
   interior,
   openDoors,
+  isCalifornia = false,
 }: {
   lengthFt: number;
   items: Equipment[];
@@ -1459,6 +1558,7 @@ function TrailerModel({
   bodyColor: BodyColor;
   interior: boolean;
   openDoors: boolean;
+  isCalifornia?: boolean;
 }) {
   const body = BODY_COLORS[bodyColor];
   const floorTexture = useMemo(makeFloorTexture, []);
@@ -1470,17 +1570,18 @@ function TrailerModel({
     <group>
       <Chassis lengthFt={lengthFt} items={items} />
       <group position={[0, FLOOR_TOP, 0]}>
-        <FloorWithWheelNotches lengthFt={lengthFt} floorTexture={floorTexture} />
-        <InteriorWheelWells lengthFt={lengthFt} floorTexture={floorTexture} />
+        <FloorWithWheelNotches lengthFt={lengthFt} floorTexture={floorTexture} isCalifornia={isCalifornia} />
+        <InteriorWheelWells lengthFt={lengthFt} floorTexture={floorTexture} isCalifornia={isCalifornia} />
         <ServingCounters3D windowsList={windowsList} items={items} lengthFt={lengthFt} isOpen={openDoors} />
-        {!porch?.enabled && <AccessDoor3D door={door} lengthFt={lengthFt} isOpen={openDoors} body={body} />}
-        {porch?.enabled && <PorchStructure3D porch={porch} lengthFt={lengthFt} isOpen={openDoors} body={body} />}
+        {!porch?.enabled && <AccessDoor3D door={door} lengthFt={lengthFt} isOpen={openDoors} body={body} isCalifornia={isCalifornia} />}
+        {porch?.enabled && <PorchStructure3D porch={porch} lengthFt={lengthFt} isOpen={openDoors} body={body} isCalifornia={isCalifornia} />}
         <TrailerWalls
           lengthFt={lengthFt}
           body={body}
           door={door}
           porch={porch}
           interior={interior}
+          isCalifornia={isCalifornia}
           servingWindow={primaryWindow}
           windows={windowsList}
           tvItems={tvItems}
@@ -1489,7 +1590,7 @@ function TrailerModel({
           isOpen={openDoors}
         />
         <NightLightsAndPlate3D lengthFt={lengthFt} />
-        {!interior && <Roof lengthFt={lengthFt} body={body} />}
+        <Roof lengthFt={lengthFt} body={body} interior={interior} isCalifornia={isCalifornia} />
         <ExhaustHood3D items={items} lengthFt={lengthFt} porch={porch} />
         {mergedCounters.map((g) => (
           <MergedCounterStand3D key={g.key} group={g} isOpen={openDoors} />
@@ -1524,6 +1625,7 @@ export function TrailerViewer3D({
   selectedWindowId,
   onSelectWindow,
   onUpdateWindows,
+  isCalifornia = false,
   servingWindow = { offsetFt: 5.5, widthFt: 4, heightFt: 3.5, sillHeightFt: 3.0 },
 }: {
   items: Equipment[];
@@ -1539,6 +1641,7 @@ export function TrailerViewer3D({
   selectedWindowId?: string;
   onSelectWindow?: (id: string) => void;
   onUpdateWindows?: (updater: (prev: WindowPlacement[]) => WindowPlacement[]) => void;
+  isCalifornia?: boolean;
   servingWindow?: WindowPlacement;
 }) {
   const [interior, setInterior] = useState(false);
@@ -1776,6 +1879,7 @@ export function TrailerViewer3D({
               bodyColor={bodyColor}
               interior={interior}
               openDoors={openDoors}
+              isCalifornia={isCalifornia}
             />
             <mesh position={[0, -0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
               <planeGeometry args={[200, 200]} />
