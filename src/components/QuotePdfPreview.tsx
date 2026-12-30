@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   findNextRent2OwnRow,
   formatMoneyUsd,
+  formatWholeUsd,
   PaymentMode,
   type QuoteCalculationResult,
 } from "../lib/kappa-quote";
@@ -78,7 +79,7 @@ export function QuotePdfPreview({
   plan2DSnapshot,
   sheetFinancedAmount,
   sheetDownPayment,
-  termWeeks = 156,
+  termWeeks,
   onTermWeeksChange,
 }: QuotePdfPreviewProps) {
   const today = new Date();
@@ -94,9 +95,6 @@ export function QuotePdfPreview({
     paymentMode === "rent2own" && quote.rent2OwnEligible
       ? findNextRent2OwnRow(effectiveFinanced)
       : quote.rent2OwnRow;
-
-  const selectedWeekly =
-    termWeeks === 104 ? r2oRow?.wk104 : termWeeks === 208 ? r2oRow?.wk208 : r2oRow?.wk156;
 
   return (
     <div className="mx-auto max-w-[1060px] rounded-xl bg-white p-7 text-slate-900 shadow-2xl print:max-w-none print:rounded-none print:p-4 print:shadow-none">
@@ -219,97 +217,127 @@ export function QuotePdfPreview({
             </div>
           </div>
 
+          {/* 04 FORMA DE PAGO */}
           <div>
-            <div className="mb-2 flex items-center justify-between border-b border-slate-900 pb-1">
+            <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
               <h3 className="text-xs font-black tracking-wide text-slate-900">
                 <span className="mr-1.5 text-red-600">04</span>Forma de Pago
               </h3>
-              {paymentMode === "rent2own" && r2oRow && onTermWeeksChange && (
-                <div className="flex items-center gap-1 print:hidden">
-                  {(
-                    [
-                      { weeks: 104, label: "2y" },
-                      { weeks: 156, label: "3y" },
-                      { weeks: 208, label: "4y" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.weeks}
-                      type="button"
-                      onClick={() => onTermWeeksChange(opt.weeks)}
-                      className={`rounded px-2 py-0.5 text-[10px] font-black ${
-                        termWeeks === opt.weeks
-                          ? "bg-red-600 text-white"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
-
-            <div className="rounded-lg border border-slate-200 px-4 py-3 text-xs">
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
               {paymentMode === "rent2own" && r2oRow ? (
                 <>
-                  <div className="font-black text-slate-900">
-                    Rent2Own (Financiado · Escalón {formatMoneyUsd(r2oRow.approvedAmount)})
+                  <div className="text-sm font-black text-slate-950">
+                    Rent2Own · 104 / 156 / 208 weeks
                   </div>
-                  <div className="mt-0.5 text-slate-600">
-                    Enganche <strong>{formatMoneyUsd(effectiveDownPayment)}</strong> · Financiado{" "}
-                    <strong>{formatMoneyUsd(effectiveFinanced)}</strong>
-                  </div>
-                  <div className="mt-1 text-slate-700">
-                    <span className={termWeeks === 104 ? "rounded bg-yellow-200 px-1 font-black" : ""}>
-                      2y ${r2oRow.wk104}/sem
-                    </span>{" "}
-                    ·{" "}
-                    <span className={termWeeks === 156 ? "rounded bg-yellow-200 px-1 font-black" : ""}>
-                      3y ${r2oRow.wk156}/sem
-                    </span>{" "}
-                    ·{" "}
-                    <span className={termWeeks === 208 ? "rounded bg-yellow-200 px-1 font-black" : ""}>
-                      4y ${r2oRow.wk208}/sem
-                    </span>
-                    {selectedWeekly !== undefined && (
-                      <span className="ml-1.5 text-[11px] font-extrabold text-red-600">
-                        (Elegido: {termWeeks} sem)
-                      </span>
-                    )}
+                  <div className="mt-0.5 text-[11px] text-slate-500">
+                    Monto fijo financiado por Rent2Own; el resto se paga como enganche.
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="font-black text-slate-900">Contado (Pago Total)</div>
-                  <div className="mt-0.5 text-slate-500">Liquidación directa de fábrica</div>
+                  <div className="text-sm font-black text-slate-950">Contado (Pago Total)</div>
+                  <div className="mt-0.5 text-[11px] text-slate-500">
+                    Liquidación directa de fábrica.
+                  </div>
                 </>
               )}
             </div>
           </div>
 
+          {/* 05 RESUMEN */}
           <div>
             <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
               <h3 className="text-xs font-black tracking-wide text-slate-900">
                 <span className="mr-1.5 text-red-600">05</span>Resumen
               </h3>
             </div>
+
             <div className="overflow-hidden rounded-lg border border-slate-200">
-              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-xs">
-                <span className="text-slate-600">Subtotal de Equipo y Traila</span>
+              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2 text-xs">
+                <span className="text-slate-600">Subtotal de Equipo</span>
                 <span className="font-extrabold text-slate-900">
-                  {formatMoneyUsd(quote.totalCash)}
+                  {formatWholeUsd(quote.totalCash)}
                 </span>
               </div>
-              <div className="bg-red-600 px-4 py-3 text-white">
-                <div className="text-[10px] font-extrabold uppercase tracking-widest text-red-100">
-                  PRECIO TOTAL CONTADO
-                </div>
-                <div className="text-2xl font-black">{formatMoneyUsd(quote.totalCash)}</div>
+              <div className="flex items-center justify-between px-4 py-2 text-xs">
+                <span className="text-slate-600">Impuestos</span>
+                <span className="font-bold text-slate-900">Se cotizan aparte</span>
               </div>
+
+              <div className="flex items-center justify-between border-t-2 border-red-600 bg-slate-950 px-4 py-3 text-white">
+                <div>
+                  <div className="text-[9px] font-extrabold uppercase tracking-widest text-slate-400">
+                    PRECIO TOTAL CONTADO
+                  </div>
+                  <div className="text-2xl font-black tracking-tight">
+                    {formatWholeUsd(quote.totalCash)}
+                  </div>
+                </div>
+                {paymentMode === "rent2own" && r2oRow && (
+                  <div className="space-y-0.5 text-right text-xs">
+                    <div>
+                      <span className="text-slate-400">Enganche </span>
+                      <strong className="font-black text-white">
+                        {formatWholeUsd(effectiveDownPayment)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400">Financiado </span>
+                      <strong className="font-black text-white">
+                        {formatWholeUsd(effectiveFinanced)}
+                      </strong>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {paymentMode === "rent2own" && r2oRow && (
+                <div className="border-t border-slate-200 bg-slate-50/70 px-4 py-3">
+                  <div className="text-[11px] font-extrabold text-slate-900">
+                    Rent2Own · Opciones de Pago Semanal
+                  </div>
+                  <div className="mt-0.5 text-[10px] text-slate-500">
+                    Monto Aprobado:{" "}
+                    <strong className="text-slate-800">
+                      {formatWholeUsd(r2oRow.approvedAmount)}
+                    </strong>
+                  </div>
+
+                  <div className="mt-2.5 grid grid-cols-3 gap-2">
+                    {(
+                      [
+                        { weeks: 104 as const, amount: r2oRow.wk104, label: "104 WK · 2 YR" },
+                        { weeks: 156 as const, amount: r2oRow.wk156, label: "156 WK · 3 YR" },
+                        { weeks: 208 as const, amount: r2oRow.wk208, label: "208 WK · 4 YR" },
+                      ] as const
+                    ).map((opt) => {
+                      const isSelected = termWeeks === opt.weeks;
+                      return (
+                        <button
+                          key={opt.weeks}
+                          type="button"
+                          onClick={() => onTermWeeksChange?.(opt.weeks)}
+                          className={`rounded-lg border px-2 py-2 text-center transition ${
+                            isSelected
+                              ? "border-red-600 bg-red-50/70 ring-1 ring-red-600"
+                              : "border-slate-200 bg-white hover:border-slate-300"
+                          }`}
+                        >
+                          <div className="text-base font-black text-red-600">${opt.amount}</div>
+                          <div className="mt-0.5 text-[9px] font-bold tracking-wider text-slate-500">
+                            {opt.label}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
+          {/* 06 POR QUÉ KAPPA */}
           <div>
             <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
               <h3 className="text-xs font-black tracking-wide text-slate-900">
