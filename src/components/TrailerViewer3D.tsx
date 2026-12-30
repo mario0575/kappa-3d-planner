@@ -1302,6 +1302,9 @@ function Equipment3D({ item, lengthFt, allItems, isOpen }: { item: Equipment; le
   const yawOffset = MODEL_YAW_OFFSET[item.modelKey] ?? Math.PI;
 
   const isExterior = item.placement === "exterior";
+  const hideIn3D =
+    (item.type === "tv_ext" && item.placement === "wall") ||
+    item.modelKey === "letrero_basico";
   const lengthM = lengthFt * FEET_TO_METERS;
   const frontX = lengthM / 2 + WALL_T;
 
@@ -1328,7 +1331,7 @@ function Equipment3D({ item, lengthFt, allItems, isOpen }: { item: Equipment; le
   const isGriddle = item.modelKey.startsWith("plancha_") || item.type.startsWith("griddle");
 
   useEffect(() => {
-    if (item.type === "tv_ext" && item.placement === "wall") return;
+    if (hideIn3D) return;
     let active = true;
     doorRigsRef.current = [];
     setModel(null);
@@ -1369,7 +1372,7 @@ function Equipment3D({ item, lengthFt, allItems, isOpen }: { item: Equipment; le
     return () => {
       active = false;
     };
-  }, [item.modelKey, item.type, item.placement, w, d, h, yawOffset, isFridge]);
+  }, [hideIn3D, item.modelKey, item.type, item.placement, w, d, h, yawOffset, isFridge]);
 
   useFrame((_, delta) => {
     const t = Math.min(1, delta * 5.0);
@@ -1378,7 +1381,7 @@ function Equipment3D({ item, lengthFt, allItems, isOpen }: { item: Equipment; le
     }
   });
 
-  if (item.type === "tv_ext" && item.placement === "wall") {
+  if (hideIn3D) {
     return null;
   }
 
