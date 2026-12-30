@@ -28,6 +28,16 @@ export type TrailerType = "kitchen" | "snow_cone";
 export type Placement = "floor" | "base" | "counter" | "wall" | "exterior";
 export type SinkRuleRegion = "rest_us_18" | "ca_wa_24";
 export type PorchAccessWall = "left" | "bottom";
+export type EmergencyWindowWall = "back" | "front" | "right";
+
+export interface EmergencyWindowPlacement {
+  enabled: boolean;
+  wall: EmergencyWindowWall;
+  offsetFt: number;
+  widthFt: number;
+  heightFt: number;
+  sillHeightFt: number;
+}
 
 export interface CatalogItem {
   type: string;
@@ -469,6 +479,15 @@ export function TrailerPlanner() {
   const [share3DUrl, setShare3DUrl] = useState<string | null>(null);
   const [copiedShare3D, setCopiedShare3D] = useState<boolean>(false);
 
+  const [emergencyWindow, setEmergencyWindow] = useState<EmergencyWindowPlacement>({
+    enabled: false,
+    wall: "back",
+    offsetFt: 6.0,
+    widthFt: 2.0,
+    heightFt: 3.0,
+    sillHeightFt: 3.5,
+  });
+
   const t = COPY[lang];
   const isLight = theme === "light";
 
@@ -492,6 +511,13 @@ export function TrailerPlanner() {
   ]);
   const [selectedWindowId, setSelectedWindowId] = useState<string>("win-1");
   const boardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setEmergencyWindow((prev) => ({
+      ...prev,
+      enabled: stateCode === "CA",
+    }));
+  }, [stateCode]);
 
   useEffect(() => {
     listSavedQuotes().then(setSavedQuotes).catch(() => {});
@@ -890,6 +916,13 @@ export function TrailerPlanner() {
         return { ...norm, widthFt: clampedW, offsetFt: clamp(norm.offsetFt, 0, Math.max(0, newLength - clampedW)) };
       }),
     );
+    setEmergencyWindow((prev) => {
+      if (prev.wall === "right") return prev;
+      return {
+        ...prev,
+        offsetFt: clamp(prev.offsetFt, 0.5, Math.max(0.5, newLength - prev.widthFt - 0.5)),
+      };
+    });
     setItems((prev) =>
       prev.map((item) => {
         if (item.placement === "exterior") return item;
@@ -1041,6 +1074,51 @@ export function TrailerPlanner() {
     window.addEventListener("pointerup", onUp);
   }
 
+  function startEmergencyWindowDrag(event: React.PointerEvent<HTMLDivElement>) {
+    event.stopPropagation();
+    const startClientX = event.clientX;
+    const startClientY = event.clientY;
+    const origOffset = emergencyWindow.offsetFt;
+    const wall = emergencyWindow.wall;
+    const spanMax = wall === "right" ? TRAILER_WIDTH - emergencyWindow.widthFt - 0.5 : length - emergencyWindow.widthFt - 0.5;
+
+    function onMove(moveEvent: PointerEvent) {
+      const deltaFt =
+        wall === "right"
+          ? (moveEvent.clientY - startClientY) / (CELL * SCALE)
+          : (moveEvent.clientX - startClientX) / (CELL * SCALE);
+      const nextOffset = clamp(snap(origOffset + deltaFt, 0.5), 0.5, Math.max(0.5, spanMax));
+      setEmergencyWindow((prev) => ({ ...prev, offsetFt: nextOffset }));
+    }
+
+    function onUp() {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    }
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
+
+  function setEmergencyWall(wall: EmergencyWindowWall) {
+    const spanMax = wall === "right" ? TRAILER_WIDTH - emergencyWindow.widthFt - 0.5 : length - emergencyWindow.widthFt - 0.5;
+    setEmergencyWindow((prev) => ({
+      ...prev,
+      wall,
+      offsetFt: clamp(prev.offsetFt, 0.5, Math.max(0.5, spanMax)),
+    }));
+  }
+
+  function nudgeEmergencyOffset(delta: number) {
+    const spanMax =
+      emergencyWindow.wall === "right"
+        ? TRAILER_WIDTH - emergencyWindow.widthFt - 0.5
+        : length - emergencyWindow.widthFt - 0.5;
+    setEmergencyWindow((prev) => ({
+      ...prev,
+      offsetFt: clamp(Number((prev.offsetFt + delta).toFixed(2)), 0.5, Math.max(0.5, spanMax)),
+    }));
+  }
+
   function handleShareWhatsApp() {
     const lines = [
       `Hola ${clientName || ""}! Te comparto tu cotización de *Kappa Food Trailers*:`,
@@ -1064,6 +1142,49 @@ export function TrailerPlanner() {
 
   const pdfDimLeft = 52;
   const fmtFt = (v: number) => Number(v.toFixed(1)).toString();
+
+  const renderEmergencyWindow2D = (interactive: boolean) => {
+    if (!emergencyWindow.enabled) return null;
+    const isRight = emergencyWindow.wall === "right";
+    const style: React.CSSProperties = isRight
+      ? {
+          right: -6,
+          top: emergencyWindow.offsetFt * CELL,
+          width: 14,
+          height: emergencyWindow.widthFt * CELL,
+        }
+      : emergencyWindow.wall === "back"
+        ? {
+            left: emergencyWindow.offsetFt * CELL,
+            top: -6,
+            width: emergencyWindow.widthFt * CELL,
+            height: 14,
+          }
+        : {
+            left: emergencyWindow.offsetFt * CELL,
+            bottom: -6,
+            width: emergencyWindow.widthFt * CELL,
+            height: 14,
+          };
+
+    return (
+      <div
+        onPointerDown={interactive ? startEmergencyWindowDrag : undefined}
+        style={style}
+        className={`absolute z-30 flex items-center justify-center rounded-[2px] border border-red-200 bg-red-600 text-[8px] font-black text-white shadow ${
+          interactive ? "cursor-grab touch-none" : ""
+        }`}
+        title='Ventana de Emergencia 24"×36" (CA)'
+      >
+        <span
+          style={isRight ? { writingMode: "vertical-rl" } : undefined}
+          className="pointer-events-none whitespace-nowrap tracking-wider"
+        >
+          EXIT 24"
+        </span>
+      </div>
+    );
+  };
 
   const pdfPlan2DSnapshot = (() => {
     const interiorItems = items.filter((i) => i.placement !== "exterior");
@@ -1221,6 +1342,7 @@ export function TrailerPlanner() {
               }}
               className="relative border-[3px] border-slate-700 bg-white"
             >
+              {renderEmergencyWindow2D(false)}
               {hoodZones.map((hz) => (
                 <div
                   key={hz.side}
@@ -1527,6 +1649,8 @@ export function TrailerPlanner() {
               selectedWindowId={activeWindow?.id}
               onSelectWindow={(id) => setSelectedWindowId(id)}
               onUpdateWindows={setWindows}
+              emergencyWindow={emergencyWindow}
+              onChangeEmergencyWindow={setEmergencyWindow}
               servingWindow={
                 activeWindow ?? {
                   offsetFt: 5.5,
@@ -1558,6 +1682,48 @@ export function TrailerPlanner() {
                   </p>
                 </div>
               </div>
+
+              {emergencyWindow.enabled && (
+                <div className="mx-auto mt-2 flex flex-wrap items-center gap-2 rounded-full border border-red-600/60 bg-red-950/40 px-3.5 py-1.5 text-[11px] font-bold text-red-200">
+                  <span className="font-black text-red-400">EXIT 24"×36" (CA):</span>
+                  {(
+                    [
+                      { id: "back", label: "Trasera" },
+                      { id: "front", label: "Frontal" },
+                      { id: "right", label: "Derecha" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setEmergencyWall(opt.id)}
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold transition ${
+                        emergencyWindow.wall === opt.id
+                          ? "bg-red-600 text-white"
+                          : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => nudgeEmergencyOffset(-0.5)}
+                      className="rounded bg-zinc-900 px-1.5 py-0.5 text-white hover:bg-zinc-700"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => nudgeEmergencyOffset(0.5)}
+                      className="rounded bg-zinc-900 px-1.5 py-0.5 text-white hover:bg-zinc-700"
+                    >
+                      →
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {selected && (
                 <div className="mx-auto mt-2 flex items-center gap-3 rounded-full border border-zinc-700 bg-zinc-900/95 px-4 py-1.5 text-xs text-white shadow-lg">
@@ -1606,6 +1772,8 @@ export function TrailerPlanner() {
                         }}
                         className="relative"
                       >
+                        {renderEmergencyWindow2D(true)}
+
                         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                           <span className="font-mono text-xs tracking-[0.35em] text-slate-500/50">
                             WORK AREA
