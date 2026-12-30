@@ -405,6 +405,8 @@ export function TrailerWalls({
   const width = TRAILER_WIDTH_FT * FEET_TO_METERS;
   const halfL = length / 2;
   const halfW = width / 2;
+  const wallTotalH = WALL_HEIGHT - WALL_BOTTOM_Y;
+  const wallCenterY = (WALL_HEIGHT + WALL_BOTTOM_Y) / 2;
 
   const list = windows && windows.length > 0 ? windows : [servingWindow];
   const doorW = (door.widthFt ?? 3.0) * FEET_TO_METERS;
@@ -419,8 +421,8 @@ export function TrailerWalls({
     if (!hasDoor) {
       return (
         <group>
-          <WallBox size={[WALL_T / 2, WALL_HEIGHT - WALL_BOTTOM_Y, width]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), (WALL_HEIGHT + WALL_BOTTOM_Y) / 2, 0]} body={body} />
-          <WallBox size={[WALL_T / 2, WALL_HEIGHT - WALL_BOTTOM_Y, width]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), (WALL_HEIGHT + WALL_BOTTOM_Y) / 2, 0]} body={body} interior />
+          <WallBox size={[WALL_T / 2, wallTotalH, width]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, 0]} body={body} />
+          <WallBox size={[WALL_T / 2, wallTotalH, width]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, 0]} body={body} interior />
         </group>
       );
     }
@@ -433,14 +435,14 @@ export function TrailerWalls({
       <group>
         {leftSpan > 0.01 && (
           <>
-            <WallBox size={[WALL_T / 2, WALL_HEIGHT - WALL_BOTTOM_Y, leftSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), (WALL_HEIGHT + WALL_BOTTOM_Y) / 2, -halfW + leftSpan / 2]} body={body} />
-            <WallBox size={[WALL_T / 2, WALL_HEIGHT - WALL_BOTTOM_Y, leftSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), (WALL_HEIGHT + WALL_BOTTOM_Y) / 2, -halfW + leftSpan / 2]} body={body} interior />
+            <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, -halfW + leftSpan / 2]} body={body} />
+            <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, -halfW + leftSpan / 2]} body={body} interior />
           </>
         )}
         {rightSpan > 0.01 && (
           <>
-            <WallBox size={[WALL_T / 2, WALL_HEIGHT - WALL_BOTTOM_Y, rightSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), (WALL_HEIGHT + WALL_BOTTOM_Y) / 2, -halfW + doorEnd + rightSpan / 2]} body={body} />
-            <WallBox size={[WALL_T / 2, WALL_HEIGHT - WALL_BOTTOM_Y, rightSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), (WALL_HEIGHT + WALL_BOTTOM_Y) / 2, -halfW + doorEnd + rightSpan / 2]} body={body} interior />
+            <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, -halfW + doorEnd + rightSpan / 2]} body={body} />
+            <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, -halfW + doorEnd + rightSpan / 2]} body={body} interior />
           </>
         )}
         <WallBox size={[WALL_T / 2, headerH, doorW]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), doorH + headerH / 2, -halfW + doorStart + doorW / 2]} body={body} />
@@ -454,18 +456,26 @@ export function TrailerWalls({
       <WheelCutoutSideWall lengthFt={lengthFt} body={body} zPos={-halfW - WALL_T} side="back" interior={interior} tvList={tvItems} />
       {renderEndWall("left")}
       {renderEndWall("right")}
+      {/* Postes esquineros traseros */}
+      <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[-halfL - WALL_T / 2, wallCenterY, -halfW - WALL_T / 2]} body={body} />
+      <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[halfL + WALL_T / 2, wallCenterY, -halfW - WALL_T / 2]} body={body} />
       {!interior && (
-        <WheelCutoutSideWall
-          lengthFt={lengthFt}
-          body={body}
-          zPos={halfW}
-          side="front"
-          interior={false}
-          windowsList={list}
-          tvList={tvItems}
-          selectedWindowId={selectedWindowId}
-          isOpen={isOpen}
-        />
+        <>
+          <WheelCutoutSideWall
+            lengthFt={lengthFt}
+            body={body}
+            zPos={halfW}
+            side="front"
+            interior={false}
+            windowsList={list}
+            tvList={tvItems}
+            selectedWindowId={selectedWindowId}
+            isOpen={isOpen}
+          />
+          {/* Postes esquineros frontales */}
+          <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[-halfL - WALL_T / 2, wallCenterY, halfW + WALL_T / 2]} body={body} />
+          <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[halfL + WALL_T / 2, wallCenterY, halfW + WALL_T / 2]} body={body} />
+        </>
       )}
     </group>
   );
