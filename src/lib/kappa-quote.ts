@@ -181,7 +181,6 @@ export interface Rent2OwnRow {
   cashPrice: number;
 }
 
-// Valores fijos tomados del cuadro de referencia Rent2Own (no se calculan con fórmula)
 export const RENT2OWN_TABLE: Rent2OwnRow[] = [
   { approvedAmount: 11250, wk104: 235, wk156: 199, wk208: 180, cashPrice: 16063 },
   { approvedAmount: 11500, wk104: 239, wk156: 202, wk208: 183, cashPrice: 16375 },
@@ -344,6 +343,7 @@ export function calculateKappaQuote(input: QuoteCalculationInput): QuoteCalculat
     const hoodPkg = input.lengthFt >= 20 ? 400 : input.lengthFt >= 16 ? 350 : 300;
     const propaneCages = input.trailerKind === "kitchen" ? 150 : 0;
     const generatorCage = 75;
+    const windowPrepTable = 260;
     const gps = 250;
     const fireR2o = input.trailerKind === "kitchen" && input.hasGasEquipment ? 2000 : 0;
 
@@ -360,6 +360,7 @@ export function calculateKappaQuote(input: QuoteCalculationInput): QuoteCalculat
         hoodPkg +
         propaneCages +
         generatorCage +
+        windowPrepTable +
         gps +
         fireR2o +
         equipR2o +
