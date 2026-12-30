@@ -1,5 +1,5 @@
 import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -33,7 +33,6 @@ const BODY_COLORS = {
 
 type BodyColor = keyof typeof BODY_COLORS;
 type Vec3 = [number, number, number];
-type CameraPreset = "default" | "fenders";
 
 class ViewerErrorBoundary extends Component<
   { children: ReactNode; onReset?: () => void },
@@ -1490,31 +1489,6 @@ function TrailerModel({
   );
 }
 
-function CameraPresetController({
-  preset,
-  lengthMeters,
-}: {
-  preset: CameraPreset;
-  lengthMeters: number;
-}) {
-  const { camera, controls } = useThree();
-
-  useEffect(() => {
-    const orbit = controls as { target: THREE.Vector3; update: () => void } | undefined;
-    if (preset === "fenders") {
-      const axleCenterX = -lengthMeters * 0.1;
-      const zSide = (TRAILER_WIDTH_FT / 2) * FEET_TO_METERS + 3.6;
-      camera.position.set(axleCenterX + 0.6, 1.05, zSide);
-      if (orbit) {
-        orbit.target.set(axleCenterX, 0.42, (TRAILER_WIDTH_FT / 2) * FEET_TO_METERS);
-        orbit.update();
-      }
-    }
-  }, [preset, lengthMeters, camera, controls]);
-
-  return null;
-}
-
 function ReadySignal() {
   const ready = useRef(false);
   useFrame((state) => {
@@ -1551,7 +1525,6 @@ export function TrailerViewer3D({
   const [interior, setInterior] = useState(false);
   const [openDoors, setOpenDoors] = useState(false);
   const [bodyColor, setBodyColor] = useState<BodyColor>("white");
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>("default");
   const [canvasKey, setCanvasKey] = useState(0);
   const axleCount = getAxleCount(length);
   const lengthMeters = length * FEET_TO_METERS;
@@ -1588,27 +1561,10 @@ export function TrailerViewer3D({
         <div className="grid grid-cols-2 items-center gap-1.5 sm:flex sm:flex-wrap sm:justify-between sm:gap-3">
           <button
             type="button"
-            onClick={() => {
-              setCameraPreset("default");
-              setInterior((v) => !v);
-            }}
+            onClick={() => setInterior((v) => !v)}
             className="w-full rounded-md bg-red-600 px-2.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-red-700 sm:w-auto sm:px-4 sm:text-sm"
           >
             {interior ? "VER EXTERIOR" : "VER INTERIOR"}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setInterior(false);
-              setCameraPreset((p) => (p === "fenders" ? "default" : "fenders"));
-            }}
-            className={`w-full rounded-md border px-2.5 py-2 text-xs font-bold shadow-sm transition sm:w-auto sm:px-3 sm:text-sm ${
-              cameraPreset === "fenders"
-                ? "border-amber-500 bg-amber-500 text-black"
-                : "border-zinc-700 bg-zinc-900 text-zinc-100 hover:bg-zinc-800"
-            }`}
-          >
-            {cameraPreset === "fenders" ? "VISTA GENERAL" : "VISTA POLVERAS"}
           </button>
           <button
             type="button"
@@ -1734,7 +1690,6 @@ export function TrailerViewer3D({
               interior={interior}
               openDoors={openDoors}
             />
-            <CameraPresetController preset={cameraPreset} lengthMeters={lengthMeters} />
             <mesh position={[0, -0.025, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
               <planeGeometry args={[200, 200]} />
               <meshStandardMaterial color="#cfd3d6" roughness={0.92} metalness={0.02} />
