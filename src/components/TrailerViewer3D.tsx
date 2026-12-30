@@ -4,7 +4,14 @@ import { ContactShadows, Environment, Lightformer, OrbitControls } from "@react-
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone as cloneModel } from "three/examples/jsm/utils/SkeletonUtils.js";
-import type { DoorPlacement, Equipment, PorchConfig, WindowPlacement } from "./TrailerPlanner";
+import type {
+  DoorPlacement,
+  EmergencyWindowPlacement,
+  EmergencyWindowWall,
+  Equipment,
+  PorchConfig,
+  WindowPlacement,
+} from "./TrailerPlanner";
 import { TrailerWalls } from "./TrailerWalls3D";
 import {
   FEET_TO_METERS,
@@ -1435,6 +1442,7 @@ function TrailerModel({
   porch,
   windowsList,
   tvItems,
+  emergencyWindow,
   selectedWindowId,
   bodyColor,
   interior,
@@ -1446,6 +1454,7 @@ function TrailerModel({
   porch?: PorchConfig;
   windowsList: WindowPlacement[];
   tvItems?: Equipment[];
+  emergencyWindow?: EmergencyWindowPlacement;
   selectedWindowId?: string;
   bodyColor: BodyColor;
   interior: boolean;
@@ -1475,6 +1484,7 @@ function TrailerModel({
           servingWindow={primaryWindow}
           windows={windowsList}
           tvItems={tvItems}
+          emergencyWindow={emergencyWindow}
           selectedWindowId={selectedWindowId}
           isOpen={openDoors}
         />
@@ -1509,6 +1519,8 @@ export function TrailerViewer3D({
   porch,
   windows,
   tvItems,
+  emergencyWindow,
+  onChangeEmergencyWindow,
   selectedWindowId,
   onSelectWindow,
   onUpdateWindows,
@@ -1520,6 +1532,10 @@ export function TrailerViewer3D({
   porch?: PorchConfig;
   windows?: WindowPlacement[];
   tvItems?: Equipment[];
+  emergencyWindow?: EmergencyWindowPlacement;
+  onChangeEmergencyWindow?: (
+    updater: (prev: EmergencyWindowPlacement) => EmergencyWindowPlacement,
+  ) => void;
   selectedWindowId?: string;
   onSelectWindow?: (id: string) => void;
   onUpdateWindows?: (updater: (prev: WindowPlacement[]) => WindowPlacement[]) => void;
@@ -1556,6 +1572,30 @@ export function TrailerViewer3D({
         return fn(current);
       }),
     );
+  }
+
+  function handleEmergencyWallChange(wall: EmergencyWindowWall) {
+    if (!onChangeEmergencyWindow) return;
+    onChangeEmergencyWindow((prev) => {
+      const spanMax = wall === "right" ? TRAILER_WIDTH_FT - prev.widthFt - 0.5 : length - prev.widthFt - 0.5;
+      return {
+        ...prev,
+        wall,
+        offsetFt: clamp(prev.offsetFt, 0.5, Math.max(0.5, spanMax)),
+      };
+    });
+  }
+
+  function handleEmergencyOffsetNudge(delta: number) {
+    if (!onChangeEmergencyWindow) return;
+    onChangeEmergencyWindow((prev) => {
+      const spanMax =
+        prev.wall === "right" ? TRAILER_WIDTH_FT - prev.widthFt - 0.5 : length - prev.widthFt - 0.5;
+      return {
+        ...prev,
+        offsetFt: clamp(Number((prev.offsetFt + delta).toFixed(2)), 0.5, Math.max(0.5, spanMax)),
+      };
+    });
   }
 
   return (
@@ -1640,6 +1680,49 @@ export function TrailerViewer3D({
         </div>
       )}
 
+      {emergencyWindow?.enabled && onChangeEmergencyWindow && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-red-900/60 bg-red-950/35 px-4 py-1.5 text-[11px] font-bold text-red-100">
+          <span className="font-black text-red-400">EXIT 24"×36" (CA):</span>
+          {(
+            [
+              { id: "back", label: "Trasera" },
+              { id: "front", label: "Frontal" },
+              { id: "right", label: "Derecha" },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => handleEmergencyWallChange(opt.id)}
+              className={`rounded px-2 py-0.5 text-[10px] font-extrabold transition ${
+                emergencyWindow.wall === opt.id
+                  ? "bg-red-600 text-white"
+                  : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+          <div className="flex items-center gap-1 rounded border border-red-900/70 bg-zinc-900 px-2 py-0.5">
+            <span>Mover</span>
+            <button
+              type="button"
+              onClick={() => handleEmergencyOffsetNudge(-0.5)}
+              className="rounded bg-zinc-800 px-1.5 py-0.5 hover:bg-zinc-700"
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              onClick={() => handleEmergencyOffsetNudge(0.5)}
+              className="rounded bg-zinc-800 px-1.5 py-0.5 hover:bg-zinc-700"
+            >
+              →
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="relative h-[62vh] min-h-[430px] w-full">
         <ViewerErrorBoundary onReset={() => setCanvasKey((k) => k + 1)}>
           <Canvas
@@ -1688,6 +1771,7 @@ export function TrailerViewer3D({
               porch={porch}
               windowsList={windowsList}
               tvItems={tvItems}
+              emergencyWindow={emergencyWindow}
               selectedWindowId={activeWinId}
               bodyColor={bodyColor}
               interior={interior}
