@@ -248,7 +248,7 @@ function WheelCutoutSideWall({
     });
   }, [tvList, side]);
 
-  const wallGeo = useMemo(() => {
+  const wallHalfGeo = useMemo(() => {
     const shape = new THREE.Shape();
     shape.moveTo(-halfL, WALL_BOTTOM_Y);
 
@@ -303,21 +303,34 @@ function WheelCutoutSideWall({
     }
 
     return new THREE.ExtrudeGeometry(shape, {
-      depth: WALL_T,
+      depth: WALL_T / 2,
       bevelEnabled: false,
       curveSegments: 32,
     });
   }, [halfL, axles, archR, side, sortedWindows, sideTvItems, lengthFt]);
 
-  useEffect(() => () => wallGeo.dispose(), [wallGeo]);
+  useEffect(() => () => wallHalfGeo.dispose(), [wallHalfGeo]);
+
+  const exteriorZ = side === "back" ? zPos : zPos + WALL_T / 2;
+  const interiorZ = side === "back" ? zPos + WALL_T / 2 : zPos;
 
   return (
     <group>
-      <mesh position={[0, 0, zPos]} geometry={wallGeo} castShadow receiveShadow>
+      {/* Capa exterior con el color seleccionado */}
+      <mesh position={[0, 0, exteriorZ]} geometry={wallHalfGeo} castShadow receiveShadow>
         <meshStandardMaterial
-          color={interior ? INTERIOR_WHITE_COLOR : body.color}
-          metalness={interior ? 0.05 : body.metalness}
-          roughness={interior ? 0.62 : body.roughness}
+          color={body.color}
+          metalness={body.metalness}
+          roughness={body.roughness}
+        />
+      </mesh>
+
+      {/* Capa interior blanca */}
+      <mesh position={[0, 0, interiorZ]} geometry={wallHalfGeo} castShadow receiveShadow>
+        <meshStandardMaterial
+          color={INTERIOR_WHITE_COLOR}
+          metalness={0.05}
+          roughness={0.62}
         />
       </mesh>
 
