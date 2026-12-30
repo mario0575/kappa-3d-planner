@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import type { DoorPlacement, Equipment, PorchConfig, WindowPlacement } from "./TrailerPlanner";
+import type {
+  DoorPlacement,
+  EmergencyWindowPlacement,
+  Equipment,
+  PorchConfig,
+  WindowPlacement,
+} from "./TrailerPlanner";
 import { FEET_TO_METERS, TRAILER_WIDTH_FT } from "@/lib/trailer-3d";
 
 const WALL_HEIGHT = 7.5 * FEET_TO_METERS;
@@ -95,6 +101,119 @@ function AwningWindowLeaf({
         <mesh position={[0, -hM / 2 + frameT / 2, 0.015]} castShadow receiveShadow>
           <boxGeometry args={[Math.max(0.1, wM - frameT), Math.max(0.1, hM - frameT), 0.035]} />
           <meshStandardMaterial color={body.color} metalness={body.metalness} roughness={body.roughness} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+function makeExitSignTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  ctx.fillStyle = "#dc2626";
+  ctx.fillRect(0, 0, 256, 96);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(5, 5, 246, 86);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 54px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("EXIT", 128, 52);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function EmergencyExitLeaf({
+  wM,
+  hM,
+  isOpen,
+  body,
+}: {
+  wM: number;
+  hM: number;
+  isOpen: boolean;
+  body: BodyMaterial;
+}) {
+  const pivotRef = useRef<THREE.Group>(null);
+  const exitTex = useMemo(() => makeExitSignTexture(), []);
+  useEffect(() => () => exitTex?.dispose(), [exitTex]);
+
+  const frameT = 0.04;
+  const leafW = Math.max(0.1, wM - frameT);
+  const leafH = Math.max(0.1, hM - frameT);
+
+  useFrame((_, delta) => {
+    if (!pivotRef.current) return;
+    pivotRef.current.rotation.x +=
+      ((isOpen ? -1.05 : 0) - pivotRef.current.rotation.x) * Math.min(1, delta * 4.5);
+  });
+
+  return (
+    <group>
+      {/* Marco metálico oscuro */}
+      <mesh position={[0, hM / 2, 0]} castShadow>
+        <boxGeometry args={[wM + frameT, frameT, WALL_T + 0.035]} />
+        <meshStandardMaterial color="#181a1c" metalness={0.7} roughness={0.35} />
+      </mesh>
+      <mesh position={[0, -hM / 2, 0]} castShadow>
+        <boxGeometry args={[wM + frameT, frameT, WALL_T + 0.035]} />
+        <meshStandardMaterial color="#181a1c" metalness={0.7} roughness={0.35} />
+      </mesh>
+      <mesh position={[-wM / 2, 0, 0]} castShadow>
+        <boxGeometry args={[frameT, hM, WALL_T + 0.035]} />
+        <meshStandardMaterial color="#181a1c" metalness={0.7} roughness={0.35} />
+      </mesh>
+      <mesh position={[wM / 2, 0, 0]} castShadow>
+        <boxGeometry args={[frameT, hM, WALL_T + 0.035]} />
+        <meshStandardMaterial color="#181a1c" metalness={0.7} roughness={0.35} />
+      </mesh>
+
+      {/* Tapa abatible tipo ventana (abre hacia +Z exterior) */}
+      <group ref={pivotRef} position={[0, hM / 2 - frameT / 2, WALL_T / 2]}>
+        {/* Cara exterior con color del trailer */}
+        <mesh position={[0, -leafH / 2, 0.01]} castShadow receiveShadow>
+          <boxGeometry args={[leafW, leafH, 0.02]} />
+          <meshStandardMaterial color={body.color} metalness={body.metalness} roughness={body.roughness} />
+        </mesh>
+        {/* Cara interior blanca */}
+        <mesh position={[0, -leafH / 2, -0.01]} castShadow receiveShadow>
+          <boxGeometry args={[leafW, leafH, 0.02]} />
+          <meshStandardMaterial color={INTERIOR_WHITE_COLOR} metalness={0.05} roughness={0.62} />
+        </mesh>
+        {/* Barra roja de apertura de emergencia por dentro */}
+        <mesh position={[0, -leafH * 0.72, -0.03]}>
+          <boxGeometry args={[leafW * 0.65, 0.04, 0.025]} />
+          <meshStandardMaterial color="#dc2626" roughness={0.35} metalness={0.2} />
+        </mesh>
+      </group>
+
+      {/* Letrero luminoso EXIT en la parte superior interior */}
+      <group position={[0, hM / 2 + 0.12, -WALL_T / 2 - 0.015]} rotation={[0, Math.PI, 0]}>
+        <mesh castShadow>
+          <boxGeometry args={[0.32, 0.12, 0.025]} />
+          <meshStandardMaterial color="#991b1b" roughness={0.3} />
+        </mesh>
+        <mesh position={[0, 0, 0.014]}>
+          <planeGeometry args={[0.3, 0.11]} />
+          {exitTex ? (
+            <meshStandardMaterial
+              map={exitTex}
+              emissiveMap={exitTex}
+              emissive="#ff4444"
+              emissiveIntensity={0.9}
+              roughness={0.2}
+            />
+          ) : (
+            <meshStandardMaterial color="#dc2626" emissive="#dc2626" emissiveIntensity={1} />
+          )}
         </mesh>
       </group>
     </group>
@@ -216,6 +335,7 @@ function WheelCutoutSideWall({
   interior = false,
   windowsList,
   tvList,
+  emergencyWindow,
   selectedWindowId,
   isOpen,
 }: {
@@ -226,6 +346,7 @@ function WheelCutoutSideWall({
   interior?: boolean;
   windowsList?: WindowPlacement[];
   tvList?: Equipment[];
+  emergencyWindow?: EmergencyWindowPlacement;
   selectedWindowId?: string;
   isOpen?: boolean;
 }) {
@@ -247,6 +368,8 @@ function WheelCutoutSideWall({
       return side === "front" ? centerY >= TRAILER_WIDTH_FT / 2 : centerY < TRAILER_WIDTH_FT / 2;
     });
   }, [tvList, side]);
+
+  const hasEmergencyOnThisSide = Boolean(emergencyWindow?.enabled && emergencyWindow.wall === side);
 
   const wallHalfGeo = useMemo(() => {
     const shape = new THREE.Shape();
@@ -281,6 +404,23 @@ function WheelCutoutSideWall({
       }
     }
 
+    if (hasEmergencyOnThisSide && emergencyWindow) {
+      const wM = emergencyWindow.widthFt * FEET_TO_METERS;
+      const x1 = (emergencyWindow.offsetFt - lengthFt / 2) * FEET_TO_METERS;
+      const x2 = x1 + wM;
+      const y1 = Math.max(0.05, emergencyWindow.sillHeightFt * FEET_TO_METERS);
+      const y2 = Math.min(WALL_HEIGHT - 0.05, y1 + emergencyWindow.heightFt * FEET_TO_METERS);
+      if (x2 > x1 + 0.05 && y2 > y1 + 0.05) {
+        const hole = new THREE.Path();
+        hole.moveTo(x1, y1);
+        hole.lineTo(x1, y2);
+        hole.lineTo(x2, y2);
+        hole.lineTo(x2, y1);
+        hole.closePath();
+        shape.holes.push(hole);
+      }
+    }
+
     for (const tv of sideTvItems) {
       const isVert = tv.rotation === 90 || tv.rotation === 270;
       const spanFt = isVert ? tv.h : tv.w;
@@ -307,7 +447,7 @@ function WheelCutoutSideWall({
       bevelEnabled: false,
       curveSegments: 32,
     });
-  }, [halfL, axles, archR, side, sortedWindows, sideTvItems, lengthFt]);
+  }, [halfL, axles, archR, side, sortedWindows, sideTvItems, lengthFt, hasEmergencyOnThisSide, emergencyWindow]);
 
   useEffect(() => () => wallHalfGeo.dispose(), [wallHalfGeo]);
 
@@ -333,6 +473,24 @@ function WheelCutoutSideWall({
           roughness={0.62}
         />
       </mesh>
+
+      {hasEmergencyOnThisSide && emergencyWindow && (
+        <group
+          position={[
+            (emergencyWindow.offsetFt + emergencyWindow.widthFt / 2 - lengthFt / 2) * FEET_TO_METERS,
+            (emergencyWindow.sillHeightFt + emergencyWindow.heightFt / 2) * FEET_TO_METERS,
+            zPos + WALL_T / 2,
+          ]}
+          rotation={[0, side === "front" ? 0 : Math.PI, 0]}
+        >
+          <EmergencyExitLeaf
+            wM={emergencyWindow.widthFt * FEET_TO_METERS}
+            hM={emergencyWindow.heightFt * FEET_TO_METERS}
+            isOpen={Boolean(isOpen)}
+            body={body}
+          />
+        </group>
+      )}
 
       {side === "front" &&
         !interior &&
@@ -387,6 +545,7 @@ export function TrailerWalls({
   servingWindow,
   windows,
   tvItems,
+  emergencyWindow,
   selectedWindowId,
   isOpen,
 }: {
@@ -398,6 +557,7 @@ export function TrailerWalls({
   servingWindow: WindowPlacement;
   windows?: WindowPlacement[];
   tvItems?: Equipment[];
+  emergencyWindow?: EmergencyWindowPlacement;
   selectedWindowId?: string;
   isOpen: boolean;
 }) {
@@ -417,6 +577,46 @@ export function TrailerWalls({
   const renderEndWall = (side: "left" | "right") => {
     const wallX = side === "left" ? -halfL - WALL_T / 2 : halfL + WALL_T / 2;
     const hasDoor = !porch?.enabled && door.wall === side;
+    const hasEmergency = side === "right" && Boolean(emergencyWindow?.enabled && emergencyWindow.wall === "right");
+
+    if (hasEmergency && emergencyWindow) {
+      const emW = emergencyWindow.widthFt * FEET_TO_METERS;
+      const emH = emergencyWindow.heightFt * FEET_TO_METERS;
+      const emStart = emergencyWindow.offsetFt * FEET_TO_METERS;
+      const emEnd = emStart + emW;
+      const emY1 = emergencyWindow.sillHeightFt * FEET_TO_METERS;
+      const emY2 = Math.min(WALL_HEIGHT - 0.05, emY1 + emH);
+      const leftSpan = Math.max(0, emStart);
+      const rightSpan = Math.max(0, width - emEnd);
+      const bottomH = Math.max(0.05, emY1 - WALL_BOTTOM_Y);
+      const topH = Math.max(0.05, WALL_HEIGHT - emY2);
+      const centerZ = -halfW + emStart + emW / 2;
+
+      return (
+        <group>
+          {leftSpan > 0.01 && (
+            <>
+              <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + WALL_T / 4, wallCenterY, -halfW + leftSpan / 2]} body={body} />
+              <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX - WALL_T / 4, wallCenterY, -halfW + leftSpan / 2]} body={body} interior />
+            </>
+          )}
+          {rightSpan > 0.01 && (
+            <>
+              <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + WALL_T / 4, wallCenterY, -halfW + emEnd + rightSpan / 2]} body={body} />
+              <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX - WALL_T / 4, wallCenterY, -halfW + emEnd + rightSpan / 2]} body={body} interior />
+            </>
+          )}
+          <WallBox size={[WALL_T / 2, bottomH, emW]} position={[wallX + WALL_T / 4, WALL_BOTTOM_Y + bottomH / 2, centerZ]} body={body} />
+          <WallBox size={[WALL_T / 2, bottomH, emW]} position={[wallX - WALL_T / 4, WALL_BOTTOM_Y + bottomH / 2, centerZ]} body={body} interior />
+          <WallBox size={[WALL_T / 2, topH, emW]} position={[wallX + WALL_T / 4, emY2 + topH / 2, centerZ]} body={body} />
+          <WallBox size={[WALL_T / 2, topH, emW]} position={[wallX - WALL_T / 4, emY2 + topH / 2, centerZ]} body={body} interior />
+
+          <group position={[wallX, emY1 + emH / 2, centerZ]} rotation={[0, Math.PI / 2, 0]}>
+            <EmergencyExitLeaf wM={emW} hM={emH} isOpen={isOpen} body={body} />
+          </group>
+        </group>
+      );
+    }
 
     if (!hasDoor) {
       return (
@@ -453,7 +653,16 @@ export function TrailerWalls({
 
   return (
     <group>
-      <WheelCutoutSideWall lengthFt={lengthFt} body={body} zPos={-halfW - WALL_T} side="back" interior={interior} tvList={tvItems} />
+      <WheelCutoutSideWall
+        lengthFt={lengthFt}
+        body={body}
+        zPos={-halfW - WALL_T}
+        side="back"
+        interior={interior}
+        tvList={tvItems}
+        emergencyWindow={emergencyWindow}
+        isOpen={isOpen}
+      />
       {renderEndWall("left")}
       {renderEndWall("right")}
       {/* Postes esquineros traseros */}
@@ -469,6 +678,7 @@ export function TrailerWalls({
             interior={false}
             windowsList={list}
             tvList={tvItems}
+            emergencyWindow={emergencyWindow}
             selectedWindowId={selectedWindowId}
             isOpen={isOpen}
           />
