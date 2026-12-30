@@ -719,6 +719,9 @@ export function TrailerPlanner() {
     const sharedWin = activeShared3D.windows[0]
       ? normalizeWindow(activeShared3D.windows[0])
       : { id: "win-1", offsetFt: 5.5, widthFt: 4, heightFt: DEFAULT_WINDOW_HEIGHT_FT, sillHeightFt: DEFAULT_WINDOW_SILL_FT };
+    const sharedIsCalifornia =
+      activeShared3D.clientName.toUpperCase().includes("CALIFORNIA") ||
+      activeShared3D.clientName.toUpperCase().includes("CA");
 
     return (
       <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#0a0b0e] text-zinc-100 lg:h-screen lg:overflow-hidden">
@@ -750,6 +753,7 @@ export function TrailerPlanner() {
               tvItems={hydratedItems.filter((i) => i.type === "tv_ext" && i.placement === "wall")}
               selectedWindowId={sharedWin.id}
               servingWindow={sharedWin}
+              isCalifornia={sharedIsCalifornia}
             />
           </main>
 
@@ -1651,6 +1655,7 @@ export function TrailerPlanner() {
               onUpdateWindows={setWindows}
               emergencyWindow={emergencyWindow}
               onChangeEmergencyWindow={setEmergencyWindow}
+              isCalifornia={stateCode === "CA"}
               servingWindow={
                 activeWindow ?? {
                   offsetFt: 5.5,
