@@ -13,10 +13,11 @@ import { FEET_TO_METERS, TRAILER_WIDTH_FT } from "@/lib/trailer-3d";
 const WALL_HEIGHT = 7.5 * FEET_TO_METERS;
 const WALL_T = 0.08;
 const INTERIOR_WHITE_COLOR = "#f2f4f5";
-const INTERIOR_STAINLESS_COLOR = "#9aa3ab";
+const INTERIOR_STAINLESS_COLOR = "#b2bac2";
 const WHEEL_RADIUS = 0.34;
 const AXLE_SPACING_FT = 2.75;
 const WALL_BOTTOM_Y = -0.14;
+const HOOD_OVERHANG_FT = 0.5;
 
 type BodyMaterial = {
   color: string;
@@ -24,9 +25,33 @@ type BodyMaterial = {
   roughness: number;
 };
 
+function makeBrushedStainlessTexture() {
+  const width = 256;
+  const height = 256;
+  const data = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    const streak = 212 + ((y * 37) % 28) - 14;
+    for (let x = 0; x < width; x += 1) {
+      const idx = (y * width + x) * 4;
+      const grain = ((x * 13 + y * 7) % 11) - 5;
+      const v = Math.max(170, Math.min(250, streak + grain));
+      data[idx] = v;
+      data[idx + 1] = Math.min(255, v + 3);
+      data[idx + 2] = Math.min(255, v + 6);
+      data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, width, height);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function getInteriorSurface(isCalifornia: boolean): BodyMaterial {
   return isCalifornia
-    ? { color: INTERIOR_STAINLESS_COLOR, metalness: 0.88, roughness: 0.25 }
+    ? { color: INTERIOR_STAINLESS_COLOR, metalness: 0.92, roughness: 0.22 }
     : { color: INTERIOR_WHITE_COLOR, metalness: 0.05, roughness: 0.62 };
 }
 
@@ -46,22 +71,29 @@ function WallBox({
   body,
   interior = false,
   isCalifornia = false,
+  stainlessTex,
 }: {
   size: [number, number, number];
   position: [number, number, number];
   body: BodyMaterial;
   interior?: boolean;
   isCalifornia?: boolean;
+  stainlessTex?: THREE.DataTexture | null;
 }) {
   const interiorMat = getInteriorSurface(isCalifornia);
   const mat = interior ? interiorMat : body;
+  const useStainlessTex = interior && isCalifornia && Boolean(stainlessTex);
   return (
     <mesh position={position} castShadow receiveShadow>
       <boxGeometry args={size} />
       <meshStandardMaterial
         color={mat.color}
+        map={useStainlessTex ? stainlessTex : null}
+        bumpMap={useStainlessTex ? stainlessTex : null}
+        bumpScale={useStainlessTex ? 0.008 : 0}
         metalness={mat.metalness}
         roughness={mat.roughness}
+        envMapIntensity={interior && isCalifornia ? 1.85 : 1.0}
       />
     </mesh>
   );
@@ -148,12 +180,14 @@ function EmergencyExitLeaf({
   isOpen,
   body,
   isCalifornia = false,
+  stainlessTex,
 }: {
   wM: number;
   hM: number;
   isOpen: boolean;
   body: BodyMaterial;
   isCalifornia?: boolean;
+  stainlessTex?: THREE.DataTexture | null;
 }) {
   const pivotRef = useRef<THREE.Group>(null);
   const exitTex = useMemo(() => makeExitSignTexture(), []);
@@ -198,8 +232,10 @@ function EmergencyExitLeaf({
           <boxGeometry args={[leafW, leafH, 0.02]} />
           <meshStandardMaterial
             color={interiorMat.color}
+            map={isCalifornia ? stainlessTex ?? null : null}
             metalness={interiorMat.metalness}
             roughness={interiorMat.roughness}
+            envMapIntensity={isCalifornia ? 1.85 : 1.0}
           />
         </mesh>
         <mesh position={[0, -leafH * 0.72, -0.03]}>
@@ -332,6 +368,72 @@ function TvWallCutoutLeaf({
   );
 }
 
+function HoodStainlessSplashback({
+  side,
+  items,
+  lengthFt,
+  porch,
+  zPos,
+  stainlessTex,
+}: {
+  side: "back" | "front";
+  items?: Equipment[];
+  lengthFt: number;
+  porch?: PorchConfig;
+  zPos: number;
+  stainlessTex?: THREE.DataTexture | null;
+}) {
+  const panel = useMemo(() => {
+    const list = items ?? [];
+    const minBoundaryFt = porch?.enabled ? porch.depthFt : 0;
+    const hotItems = list.filter(
+      (i) =>
+        i.isHotGas &&
+        i.placement !== "exterior" &&
+        i.x >= minBoundaryFt - 0.05 &&
+        (side === "back"
+          ? i.y + i.h / 2 < TRAILER_WIDTH_FT / 2
+          : i.y + i.h / 2 >= TRAILER_WIDTH_FT / 2),
+    );
+    if (!hotItems.length) return null;
+
+    const minX = Math.min(...hotItems.map((i) => i.x));
+    const maxX = Math.max(...hotItems.map((i) => i.x + i.w));
+    const startFt = minX <= minBoundaryFt + 0.01 ? minBoundaryFt : Math.max(minBoundaryFt, minX - HOOD_OVERHANG_FT);
+    const endFt = maxX >= lengthFt - 0.01 ? lengthFt : Math.min(lengthFt, maxX + HOOD_OVERHANG_FT);
+    const spanFt = Math.max(0.4, endFt - startFt);
+    const centerX = ((startFt + endFt) / 2 - lengthFt / 2) * FEET_TO_METERS;
+    const height = WALL_HEIGHT - WALL_BOTTOM_Y;
+    const centerY = (WALL_HEIGHT + WALL_BOTTOM_Y) / 2;
+    const faceZ = side === "back" ? zPos + WALL_T + 0.008 : zPos - 0.008;
+
+    return {
+      wM: spanFt * FEET_TO_METERS,
+      height,
+      centerX,
+      centerY,
+      faceZ,
+    };
+  }, [items, lengthFt, porch, side, zPos]);
+
+  if (!panel) return null;
+
+  return (
+    <mesh position={[panel.centerX, panel.centerY, panel.faceZ]} receiveShadow>
+      <boxGeometry args={[panel.wM, panel.height, 0.014]} />
+      <meshStandardMaterial
+        color={INTERIOR_STAINLESS_COLOR}
+        map={stainlessTex ?? null}
+        bumpMap={stainlessTex ?? null}
+        bumpScale={stainlessTex ? 0.008 : 0}
+        metalness={0.92}
+        roughness={0.22}
+        envMapIntensity={1.85}
+      />
+    </mesh>
+  );
+}
+
 function WheelCutoutSideWall({
   lengthFt,
   body,
@@ -339,8 +441,11 @@ function WheelCutoutSideWall({
   side,
   interior = false,
   isCalifornia = false,
+  stainlessTex,
   windowsList,
   tvList,
+  items,
+  porch,
   emergencyWindow,
   selectedWindowId,
   isOpen,
@@ -351,8 +456,11 @@ function WheelCutoutSideWall({
   side: "back" | "front";
   interior?: boolean;
   isCalifornia?: boolean;
+  stainlessTex?: THREE.DataTexture | null;
   windowsList?: WindowPlacement[];
   tvList?: Equipment[];
+  items?: Equipment[];
+  porch?: PorchConfig;
   emergencyWindow?: EmergencyWindowPlacement;
   selectedWindowId?: string;
   isOpen?: boolean;
@@ -475,10 +583,25 @@ function WheelCutoutSideWall({
       <mesh position={[0, 0, interiorZ]} geometry={wallHalfGeo} castShadow receiveShadow>
         <meshStandardMaterial
           color={interiorMat.color}
+          map={isCalifornia ? stainlessTex ?? null : null}
+          bumpMap={isCalifornia ? stainlessTex ?? null : null}
+          bumpScale={isCalifornia ? 0.008 : 0}
           metalness={interiorMat.metalness}
           roughness={interiorMat.roughness}
+          envMapIntensity={isCalifornia ? 1.85 : 1.0}
         />
       </mesh>
+
+      {!isCalifornia && (
+        <HoodStainlessSplashback
+          side={side}
+          items={items}
+          lengthFt={lengthFt}
+          porch={porch}
+          zPos={zPos}
+          stainlessTex={stainlessTex}
+        />
+      )}
 
       {hasEmergencyOnThisSide && emergencyWindow && (
         <group
@@ -495,6 +618,7 @@ function WheelCutoutSideWall({
             isOpen={Boolean(isOpen)}
             body={body}
             isCalifornia={isCalifornia}
+            stainlessTex={stainlessTex}
           />
         </group>
       )}
@@ -553,6 +677,7 @@ export function TrailerWalls({
   servingWindow,
   windows,
   tvItems,
+  items,
   emergencyWindow,
   selectedWindowId,
   isOpen,
@@ -566,6 +691,7 @@ export function TrailerWalls({
   servingWindow: WindowPlacement;
   windows?: WindowPlacement[];
   tvItems?: Equipment[];
+  items?: Equipment[];
   emergencyWindow?: EmergencyWindowPlacement;
   selectedWindowId?: string;
   isOpen: boolean;
@@ -576,6 +702,8 @@ export function TrailerWalls({
   const halfW = width / 2;
   const wallTotalH = WALL_HEIGHT - WALL_BOTTOM_Y;
   const wallCenterY = (WALL_HEIGHT + WALL_BOTTOM_Y) / 2;
+  const stainlessTex = useMemo(makeBrushedStainlessTexture, []);
+  useEffect(() => () => stainlessTex.dispose(), [stainlessTex]);
 
   const list = windows && windows.length > 0 ? windows : [servingWindow];
   const doorW = (door.widthFt ?? 3.0) * FEET_TO_METERS;
@@ -605,23 +733,23 @@ export function TrailerWalls({
         <group>
           {leftSpan > 0.01 && (
             <>
-              <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + WALL_T / 4, wallCenterY, -halfW + leftSpan / 2]} body={body} isCalifornia={isCalifornia} />
-              <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX - WALL_T / 4, wallCenterY, -halfW + leftSpan / 2]} body={body} interior isCalifornia={isCalifornia} />
+              <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + WALL_T / 4, wallCenterY, -halfW + leftSpan / 2]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+              <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX - WALL_T / 4, wallCenterY, -halfW + leftSpan / 2]} body={body} interior isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
             </>
           )}
           {rightSpan > 0.01 && (
             <>
-              <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + WALL_T / 4, wallCenterY, -halfW + emEnd + rightSpan / 2]} body={body} isCalifornia={isCalifornia} />
-              <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX - WALL_T / 4, wallCenterY, -halfW + emEnd + rightSpan / 2]} body={body} interior isCalifornia={isCalifornia} />
+              <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + WALL_T / 4, wallCenterY, -halfW + emEnd + rightSpan / 2]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+              <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX - WALL_T / 4, wallCenterY, -halfW + emEnd + rightSpan / 2]} body={body} interior isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
             </>
           )}
-          <WallBox size={[WALL_T / 2, bottomH, emW]} position={[wallX + WALL_T / 4, WALL_BOTTOM_Y + bottomH / 2, centerZ]} body={body} isCalifornia={isCalifornia} />
-          <WallBox size={[WALL_T / 2, bottomH, emW]} position={[wallX - WALL_T / 4, WALL_BOTTOM_Y + bottomH / 2, centerZ]} body={body} interior isCalifornia={isCalifornia} />
-          <WallBox size={[WALL_T / 2, topH, emW]} position={[wallX + WALL_T / 4, emY2 + topH / 2, centerZ]} body={body} isCalifornia={isCalifornia} />
-          <WallBox size={[WALL_T / 2, topH, emW]} position={[wallX - WALL_T / 4, emY2 + topH / 2, centerZ]} body={body} interior isCalifornia={isCalifornia} />
+          <WallBox size={[WALL_T / 2, bottomH, emW]} position={[wallX + WALL_T / 4, WALL_BOTTOM_Y + bottomH / 2, centerZ]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+          <WallBox size={[WALL_T / 2, bottomH, emW]} position={[wallX - WALL_T / 4, WALL_BOTTOM_Y + bottomH / 2, centerZ]} body={body} interior isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+          <WallBox size={[WALL_T / 2, topH, emW]} position={[wallX + WALL_T / 4, emY2 + topH / 2, centerZ]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+          <WallBox size={[WALL_T / 2, topH, emW]} position={[wallX - WALL_T / 4, emY2 + topH / 2, centerZ]} body={body} interior isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
 
           <group position={[wallX, emY1 + emH / 2, centerZ]} rotation={[0, Math.PI / 2, 0]}>
-            <EmergencyExitLeaf wM={emW} hM={emH} isOpen={isOpen} body={body} isCalifornia={isCalifornia} />
+            <EmergencyExitLeaf wM={emW} hM={emH} isOpen={isOpen} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
           </group>
         </group>
       );
@@ -630,8 +758,8 @@ export function TrailerWalls({
     if (!hasDoor) {
       return (
         <group>
-          <WallBox size={[WALL_T / 2, wallTotalH, width]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, 0]} body={body} isCalifornia={isCalifornia} />
-          <WallBox size={[WALL_T / 2, wallTotalH, width]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, 0]} body={body} interior isCalifornia={isCalifornia} />
+          <WallBox size={[WALL_T / 2, wallTotalH, width]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, 0]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+          <WallBox size={[WALL_T / 2, wallTotalH, width]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, 0]} body={body} interior isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
         </group>
       );
     }
@@ -644,18 +772,18 @@ export function TrailerWalls({
       <group>
         {leftSpan > 0.01 && (
           <>
-            <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, -halfW + leftSpan / 2]} body={body} isCalifornia={isCalifornia} />
-            <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, -halfW + leftSpan / 2]} body={body} interior isCalifornia={isCalifornia} />
+            <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, -halfW + leftSpan / 2]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+            <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, -halfW + leftSpan / 2]} body={body} interior isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
           </>
         )}
         {rightSpan > 0.01 && (
           <>
-            <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, -halfW + doorEnd + rightSpan / 2]} body={body} isCalifornia={isCalifornia} />
-            <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, -halfW + doorEnd + rightSpan / 2]} body={body} interior isCalifornia={isCalifornia} />
+            <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, -halfW + doorEnd + rightSpan / 2]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+            <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, -halfW + doorEnd + rightSpan / 2]} body={body} interior isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
           </>
         )}
-        <WallBox size={[WALL_T / 2, headerH, doorW]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), doorH + headerH / 2, -halfW + doorStart + doorW / 2]} body={body} isCalifornia={isCalifornia} />
-        <WallBox size={[WALL_T / 2, headerH, doorW]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), doorH + headerH / 2, -halfW + doorStart + doorW / 2]} body={body} interior isCalifornia={isCalifornia} />
+        <WallBox size={[WALL_T / 2, headerH, doorW]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), doorH + headerH / 2, -halfW + doorStart + doorW / 2]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+        <WallBox size={[WALL_T / 2, headerH, doorW]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), doorH + headerH / 2, -halfW + doorStart + doorW / 2]} body={body} interior isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
       </group>
     );
   };
@@ -669,14 +797,17 @@ export function TrailerWalls({
         side="back"
         interior={interior}
         isCalifornia={isCalifornia}
+        stainlessTex={stainlessTex}
         tvList={tvItems}
+        items={items}
+        porch={porch}
         emergencyWindow={emergencyWindow}
         isOpen={isOpen}
       />
       {renderEndWall("left")}
       {renderEndWall("right")}
-      <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[-halfL - WALL_T / 2, wallCenterY, -halfW - WALL_T / 2]} body={body} isCalifornia={isCalifornia} />
-      <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[halfL + WALL_T / 2, wallCenterY, -halfW - WALL_T / 2]} body={body} isCalifornia={isCalifornia} />
+      <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[-halfL - WALL_T / 2, wallCenterY, -halfW - WALL_T / 2]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+      <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[halfL + WALL_T / 2, wallCenterY, -halfW - WALL_T / 2]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
       {!interior && (
         <>
           <WheelCutoutSideWall
@@ -686,14 +817,17 @@ export function TrailerWalls({
             side="front"
             interior={false}
             isCalifornia={isCalifornia}
+            stainlessTex={stainlessTex}
             windowsList={list}
             tvList={tvItems}
+            items={items}
+            porch={porch}
             emergencyWindow={emergencyWindow}
             selectedWindowId={selectedWindowId}
             isOpen={isOpen}
           />
-          <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[-halfL - WALL_T / 2, wallCenterY, halfW + WALL_T / 2]} body={body} isCalifornia={isCalifornia} />
-          <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[halfL + WALL_T / 2, wallCenterY, halfW + WALL_T / 2]} body={body} isCalifornia={isCalifornia} />
+          <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[-halfL - WALL_T / 2, wallCenterY, halfW + WALL_T / 2]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
+          <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[halfL + WALL_T / 2, wallCenterY, halfW + WALL_T / 2]} body={body} isCalifornia={isCalifornia} stainlessTex={stainlessTex} />
         </>
       )}
     </group>
