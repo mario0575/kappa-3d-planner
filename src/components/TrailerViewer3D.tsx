@@ -1603,6 +1603,7 @@ function TrailerModel({
           servingWindow={primaryWindow}
           windows={windowsList}
           tvItems={tvItems}
+          items={items}
           emergencyWindow={emergencyWindow}
           selectedWindowId={selectedWindowId}
           isOpen={openDoors}
