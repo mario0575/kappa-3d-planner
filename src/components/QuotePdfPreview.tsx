@@ -1,417 +1,343 @@
-export type PaymentMode = "cash" | "rent2own";
-export type Rent2OwnTermYears = 2 | 3 | 4;
-export type TrailerKind = "kitchen" | "snow_cone";
-export type PromoId = "none" | "extension_2ft" | "vinyl_wrap" | "discount_2000";
-export type Rent2OwnTier = "blocked" | "full" | "credit_2000" | "credit_3000";
+import type { ReactNode } from "react";
+import {
+  findNextRent2OwnRow,
+  formatMoneyUsd,
+  PaymentMode,
+  type QuoteCalculationResult,
+} from "../lib/kappa-quote";
+import type { Rent2OwnTermWeeks } from "./Rent2OwnSheetModal";
 
-export interface StateRule {
-  code: string;
+export interface QuoteLineItem {
+  qty: number;
   name: string;
-  cashOnly: boolean;
-  caWaBadge: boolean;
-  rent2OwnTier: Rent2OwnTier;
-  freightOrigin: "Eagle Pass, TX" | "Stanton, CA";
-  ratePerMile: number;
+  unitUsd: number;
 }
 
-const CREDIT_3000_STATES = new Set([
-  "CT", "DE", "ID", "MA", "MD", "ME", "MT", "ND", "NH", "NV", "NY", "OH", "OR", "RI", "VT",
-]);
-const CREDIT_2000_STATES = new Set(["IA", "IL", "IN", "MI", "NE", "SD", "WV", "WY"]);
-const BLOCKED_R2O_STATES = new Set(["AK", "CA", "HI", "LA", "MN", "NJ", "PA", "WA", "WI"]);
-
-function resolveRent2OwnTier(code: string): Rent2OwnTier {
-  if (BLOCKED_R2O_STATES.has(code)) return "blocked";
-  if (CREDIT_3000_STATES.has(code)) return "credit_3000";
-  if (CREDIT_2000_STATES.has(code)) return "credit_2000";
-  return "full";
-}
-
-const RAW_STATES: Omit<StateRule, "rent2OwnTier">[] = [
-  { code: "AL", name: "Alabama", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "AK", name: "Alaska", cashOnly: true, caWaBadge: false, freightOrigin: "Stanton, CA", ratePerMile: 3.0 },
-  { code: "AZ", name: "Arizona", cashOnly: false, caWaBadge: false, freightOrigin: "Stanton, CA", ratePerMile: 2.3 },
-  { code: "AR", name: "Arkansas", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "CA", name: "California", cashOnly: false, caWaBadge: true, freightOrigin: "Stanton, CA", ratePerMile: 3.0 },
-  { code: "CO", name: "Colorado", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "CT", name: "Connecticut", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "DE", name: "Delaware", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "FL", name: "Florida", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "GA", name: "Georgia", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "HI", name: "Hawaii", cashOnly: true, caWaBadge: false, freightOrigin: "Stanton, CA", ratePerMile: 3.0 },
-  { code: "ID", name: "Idaho", cashOnly: false, caWaBadge: false, freightOrigin: "Stanton, CA", ratePerMile: 2.3 },
-  { code: "IL", name: "Illinois", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "IN", name: "Indiana", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "IA", name: "Iowa", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "KS", name: "Kansas", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "KY", name: "Kentucky", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "LA", name: "Louisiana", cashOnly: true, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "ME", name: "Maine", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "MD", name: "Maryland", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "MA", name: "Massachusetts", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "MI", name: "Michigan", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "MN", name: "Minnesota", cashOnly: true, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "MS", name: "Mississippi", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "MO", name: "Missouri", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "MT", name: "Montana", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "NE", name: "Nebraska", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "NV", name: "Nevada", cashOnly: false, caWaBadge: false, freightOrigin: "Stanton, CA", ratePerMile: 2.3 },
-  { code: "NH", name: "New Hampshire", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "NJ", name: "New Jersey", cashOnly: true, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "NM", name: "New Mexico", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "NY", name: "New York", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "NC", name: "North Carolina", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "ND", name: "North Dakota", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "OH", name: "Ohio", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "OK", name: "Oklahoma", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "OR", name: "Oregon", cashOnly: false, caWaBadge: false, freightOrigin: "Stanton, CA", ratePerMile: 2.3 },
-  { code: "PA", name: "Pennsylvania", cashOnly: true, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "RI", name: "Rhode Island", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "SC", name: "South Carolina", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "SD", name: "South Dakota", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "TN", name: "Tennessee", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "TX", name: "Texas", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "UT", name: "Utah", cashOnly: false, caWaBadge: false, freightOrigin: "Stanton, CA", ratePerMile: 2.3 },
-  { code: "VT", name: "Vermont", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "VA", name: "Virginia", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "WA", name: "Washington", cashOnly: true, caWaBadge: true, freightOrigin: "Stanton, CA", ratePerMile: 3.0 },
-  { code: "WV", name: "West Virginia", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "WI", name: "Wisconsin", cashOnly: true, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-  { code: "WY", name: "Wyoming", cashOnly: false, caWaBadge: false, freightOrigin: "Eagle Pass, TX", ratePerMile: 2.3 },
-];
-
-export const US_STATES: StateRule[] = RAW_STATES.map((s) => ({
-  ...s,
-  rent2OwnTier: resolveRent2OwnTier(s.code),
-}));
-
-export const CASH_BASE_TRAILER_USD: Record<number, number> = {
-  8: 17000,
-  10: 18000,
-  12: 20000,
-  14: 22000,
-  16: 24000,
-  18: 26000,
-  20: 28000,
-  22: 30000,
-  24: 32500,
-  26: 35500,
-  28: 37000,
-  30: 39000,
-};
-
-export const RENT2OWN_ELIGIBLE_LENGTHS = new Set<number>([10, 12, 14, 16, 20]);
-
-export const RENT2OWN_BASE_TRAILER_USD: Record<number, number> = {
-  10: 15600,
-  12: 16165,
-  14: 17000,
-  16: 18030,
-  20: 19905,
-};
-
-export const CASH_EQUIPMENT_USD: Record<string, number> = {
-  freidora_40lb: 1100,
-  freidora_1gal: 350,
-  plancha_2ft: 690,
-  plancha_3ft: 940,
-  plancha_4ft: 1350,
-  plancha_4ft_refrig: 4000,
-  plancha_horno: 2700,
-  asador_2ft: 770,
-  asador_3ft: 1150,
-  estufa_2q: 510,
-  estufa_4q_horno: 1850,
-  estufa_6q_horno: 2400,
-  estufon_ksp18: 700,
-  trompo_vb203: 1250,
-  bano_maria_bme2: 930,
-  bano_maria_bme3: 1100,
-  bano_maria_w50: 350,
-  vitrina_caliente_12: 1000,
-  mesa_fria_kms29: 1600,
-  mesa_fria_48: 2500,
-  refrigerador_1p: 1750,
-  refrigerador_2p: 2950,
-  refrig_bajomostrador_2p: 1960,
-  refrig_vidrio_1p: 1600,
-  refrig_vidrio_2p: 2200,
-  congelador_cofre_7ft: 350,
-  congelador_1p: 2300,
-  congelador_2p: 3100,
-  letrero_3d_7ft: 1500,
-  letrero_basico: 500,
-  luces_rgb: 500,
-  tv_box_ventana: 480,
-  tv_48_exterior: 700,
-  tv_48_menubox: 1000,
-  toldo_manual: 500,
-  generador_12kw: 1700,
-  tanque_lp: 260,
-  area_porche: 1200,
-  tortilladora_maiz: 29000,
-  gabinete_almacenamiento: 0,
-  repisa_inox: 0,
-  mesa_trabajo_1ft: 0,
-  mesa_trabajo_2ft: 0,
-  mesa_trabajo_3ft: 0,
-  mesa_trabajo_4ft: 0,
-};
-
-export const RENT2OWN_FINANCEABLE_EQUIPMENT_USD: Record<string, number> = {
-  freidora_40lb: 750,
-  plancha_2ft: 620,
-  plancha_3ft: 731,
-  plancha_4ft: 1000,
-  asador_2ft: 623,
-  asador_3ft: 741,
-  estufa_2q: 470,
-  mesa_fria_kms29: 950,
-  refrigerador_1p: 1110,
-  congelador_1p: 1210,
-  congelador_cofre_7ft: 170,
-  gps: 250,
-};
-
-export interface Rent2OwnRow {
-  approvedAmount: number;
-  wk104: number;
-  wk156: number;
-  wk208: number;
-  cashPrice: number;
-}
-
-export const RENT2OWN_TABLE: Rent2OwnRow[] = [
-  { approvedAmount: 11250, wk104: 235, wk156: 199, wk208: 180, cashPrice: 16063 },
-  { approvedAmount: 11500, wk104: 239, wk156: 202, wk208: 183, cashPrice: 16375 },
-  { approvedAmount: 11750, wk104: 244, wk156: 206, wk208: 186, cashPrice: 16688 },
-  { approvedAmount: 12000, wk104: 248, wk156: 209, wk208: 189, cashPrice: 17000 },
-  { approvedAmount: 12250, wk104: 253, wk156: 213, wk208: 192, cashPrice: 17313 },
-  { approvedAmount: 12500, wk104: 257, wk156: 216, wk208: 195, cashPrice: 17625 },
-  { approvedAmount: 12750, wk104: 262, wk156: 220, wk208: 198, cashPrice: 17938 },
-  { approvedAmount: 13000, wk104: 266, wk156: 223, wk208: 201, cashPrice: 18250 },
-  { approvedAmount: 13250, wk104: 271, wk156: 227, wk208: 204, cashPrice: 18563 },
-  { approvedAmount: 13500, wk104: 275, wk156: 230, wk208: 207, cashPrice: 18875 },
-  { approvedAmount: 13750, wk104: 280, wk156: 234, wk208: 210, cashPrice: 19188 },
-  { approvedAmount: 14000, wk104: 284, wk156: 237, wk208: 213, cashPrice: 19500 },
-  { approvedAmount: 14250, wk104: 288, wk156: 241, wk208: 216, cashPrice: 19813 },
-  { approvedAmount: 14500, wk104: 293, wk156: 244, wk208: 219, cashPrice: 20125 },
-  { approvedAmount: 14750, wk104: 297, wk156: 248, wk208: 222, cashPrice: 20438 },
-  { approvedAmount: 15000, wk104: 307, wk156: 257, wk208: 230, cashPrice: 21250 },
-  { approvedAmount: 15250, wk104: 311, wk156: 260, wk208: 233, cashPrice: 21063 },
-  { approvedAmount: 15500, wk104: 316, wk156: 264, wk208: 236, cashPrice: 21375 },
-  { approvedAmount: 15750, wk104: 320, wk156: 267, wk208: 239, cashPrice: 21688 },
-  { approvedAmount: 16000, wk104: 325, wk156: 271, wk208: 242, cashPrice: 22000 },
-  { approvedAmount: 16250, wk104: 329, wk156: 274, wk208: 245, cashPrice: 22313 },
-  { approvedAmount: 16500, wk104: 334, wk156: 278, wk208: 248, cashPrice: 22625 },
-  { approvedAmount: 16750, wk104: 338, wk156: 281, wk208: 251, cashPrice: 22938 },
-  { approvedAmount: 17000, wk104: 342, wk156: 285, wk208: 254, cashPrice: 23250 },
-  { approvedAmount: 17250, wk104: 347, wk156: 288, wk208: 257, cashPrice: 23563 },
-  { approvedAmount: 17500, wk104: 351, wk156: 292, wk208: 260, cashPrice: 23875 },
-  { approvedAmount: 17750, wk104: 356, wk156: 295, wk208: 263, cashPrice: 24188 },
-  { approvedAmount: 18000, wk104: 360, wk156: 299, wk208: 266, cashPrice: 24500 },
-  { approvedAmount: 18250, wk104: 365, wk156: 302, wk208: 269, cashPrice: 24813 },
-  { approvedAmount: 18500, wk104: 369, wk156: 306, wk208: 270, cashPrice: 25125 },
-  { approvedAmount: 18750, wk104: 374, wk156: 309, wk208: 275, cashPrice: 25438 },
-  { approvedAmount: 19000, wk104: 378, wk156: 313, wk208: 278, cashPrice: 25750 },
-  { approvedAmount: 19250, wk104: 382, wk156: 316, wk208: 281, cashPrice: 26063 },
-  { approvedAmount: 19500, wk104: 387, wk156: 320, wk208: 284, cashPrice: 26375 },
-  { approvedAmount: 19750, wk104: 391, wk156: 324, wk208: 287, cashPrice: 26688 },
-  { approvedAmount: 20000, wk104: 396, wk156: 327, wk208: 290, cashPrice: 27000 },
-  { approvedAmount: 20250, wk104: 400, wk156: 331, wk208: 293, cashPrice: 27313 },
-  { approvedAmount: 20500, wk104: 405, wk156: 334, wk208: 296, cashPrice: 27625 },
-  { approvedAmount: 20750, wk104: 409, wk156: 338, wk208: 299, cashPrice: 27938 },
-  { approvedAmount: 21000, wk104: 414, wk156: 341, wk208: 302, cashPrice: 28250 },
-  { approvedAmount: 21250, wk104: 418, wk156: 345, wk208: 305, cashPrice: 28563 },
-  { approvedAmount: 21500, wk104: 422, wk156: 348, wk208: 308, cashPrice: 28875 },
-  { approvedAmount: 21750, wk104: 427, wk156: 352, wk208: 311, cashPrice: 29188 },
-  { approvedAmount: 22000, wk104: 431, wk156: 355, wk208: 314, cashPrice: 29500 },
-  { approvedAmount: 22250, wk104: 436, wk156: 359, wk208: 317, cashPrice: 29813 },
-  { approvedAmount: 22500, wk104: 440, wk156: 362, wk208: 320, cashPrice: 30125 },
-  { approvedAmount: 22750, wk104: 445, wk156: 366, wk208: 323, cashPrice: 30438 },
-  { approvedAmount: 23000, wk104: 449, wk156: 369, wk208: 326, cashPrice: 30750 },
-  { approvedAmount: 23250, wk104: 454, wk156: 373, wk208: 329, cashPrice: 31063 },
-  { approvedAmount: 23500, wk104: 458, wk156: 376, wk208: 332, cashPrice: 31375 },
-  { approvedAmount: 23750, wk104: 462, wk156: 380, wk208: 335, cashPrice: 31688 },
-  { approvedAmount: 24000, wk104: 467, wk156: 383, wk208: 338, cashPrice: 32000 },
-  { approvedAmount: 24250, wk104: 471, wk156: 387, wk208: 341, cashPrice: 32313 },
-  { approvedAmount: 24500, wk104: 476, wk156: 390, wk208: 344, cashPrice: 32625 },
-  { approvedAmount: 24750, wk104: 480, wk156: 394, wk208: 347, cashPrice: 32938 },
-  { approvedAmount: 25000, wk104: 485, wk156: 397, wk208: 350, cashPrice: 33250 },
-  { approvedAmount: 25250, wk104: 489, wk156: 401, wk208: 353, cashPrice: 33563 },
-  { approvedAmount: 25500, wk104: 493, wk156: 404, wk208: 356, cashPrice: 33875 },
-  { approvedAmount: 25750, wk104: 498, wk156: 408, wk208: 359, cashPrice: 34188 },
-  { approvedAmount: 26000, wk104: 502, wk156: 411, wk208: 362, cashPrice: 34500 },
-  { approvedAmount: 26250, wk104: 507, wk156: 415, wk208: 365, cashPrice: 34813 },
-  { approvedAmount: 26500, wk104: 511, wk156: 418, wk208: 368, cashPrice: 35125 },
-  { approvedAmount: 26750, wk104: 516, wk156: 422, wk208: 371, cashPrice: 35438 },
-  { approvedAmount: 27000, wk104: 520, wk156: 425, wk208: 374, cashPrice: 35750 },
-];
-
-export function findNextRent2OwnRow(financedAmount: number): Rent2OwnRow {
-  const match = RENT2OWN_TABLE.find((row) => row.approvedAmount >= financedAmount);
-  return match ?? RENT2OWN_TABLE[RENT2OWN_TABLE.length - 1];
-}
-
-export function formatMoneyUsd(value: number): string {
-  return `$${value.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
-
-export function formatWholeUsd(value: number): string {
-  return `$${Math.round(value).toLocaleString("en-US")}`;
-}
-
-export interface QuoteCalculationInput {
-  stateCode: string;
-  trailerKind: TrailerKind;
+interface QuotePdfPreviewProps {
+  clientName: string;
+  clientPhone: string;
   lengthFt: number;
-  sinkInches: 63 | 74 | 92;
-  equipmentModelKeys: string[];
-  hasGasEquipment: boolean;
-  promo: PromoId;
-  sellerDiscountUsd: number;
-  hiddenCostUsd: number;
-  miles: number;
   paymentMode: PaymentMode;
-  customDownPaymentUsd?: number;
+  quote: QuoteCalculationResult;
+  lineItems: QuoteLineItem[];
+  plan2DSnapshot: ReactNode;
+  sheetFinancedAmount?: number;
+  sheetDownPayment?: number;
+  termWeeks?: Rent2OwnTermWeeks;
+  onTermWeeksChange?: (weeks: Rent2OwnTermWeeks) => void;
 }
 
-export interface QuoteCalculationResult {
-  stateRule: StateRule;
-  rent2OwnEligible: boolean;
-  rent2OwnStateAdjustmentUsd: number;
-  cashTrailerBase: number;
-  snowconeDiscount: number;
-  fireSuppressionCash: number;
-  caWaBadgeCash: number;
-  equipmentCashTotal: number;
-  promoDiscountCash: number;
-  freightUsd: number;
-  totalCash: number;
-  financedAmount: number;
-  rent2OwnRow: Rent2OwnRow | null;
-  downPaymentUsd: number;
-  weeklyByTerm: { years2: number; years3: number; years4: number } | null;
-}
+const INCLUDED_COLS = [
+  [
+    "Ejes con Suspensión y Freno Eléctrico",
+    "Aislamiento Térmico de Lana Mineral (fibra de vidrio rosa o verde)",
+    "Piso de Acero Antiderrapante Tipo Diamante",
+    "Ventanas de Servicio",
+    "Chasis y Marco Estructural de Acero Pesado",
+    "Luces y Reflectores Exteriores de Demarcación",
+    "Iluminación Interior LED",
+    "Instalación Eléctrica Principal 220V",
+    "Contactos Duplex Grado Comercial",
+  ],
+  [
+    "Jaula para Generador (Acero Tubular con Puerta con Cerradura)",
+    "Tubería de Gas LP en Acero Negro con Válvulas de Cierre",
+    "Regulador de Gas de Alta Presión",
+    "Jaula Ventilada y Segura para Tanque de Gas LP",
+    "Tanque de Agua Limpia de 30 Galones",
+    "Tanque de Agua Sucia de 40 Galones",
+    "Bomba de Agua 115V",
+    "Calentador de Agua Eléctrico de 6 Galones",
+  ],
+  [
+    "Tubería PEX para Líneas de Agua Fría y Caliente",
+    "Tarja Comercial de Tres Compartimientos",
+    "Lavamanos con Dispensador de Jabón y Toallas",
+    "Campana de Extracción Tipo Comercial",
+    "Filtros Inox para Grasa Tipo Deflector",
+    "Extractor de ½ HP",
+    "Mesas de Trabajo de Acero Inoxidable",
+    "Gabinetes Inferiores Cerrados",
+  ],
+];
 
-export function calculateKappaQuote(input: QuoteCalculationInput): QuoteCalculationResult {
-  const stateRule = US_STATES.find((s) => s.code === input.stateCode) ?? US_STATES[42];
-  const rent2OwnEligible =
-    stateRule.rent2OwnTier !== "blocked" && RENT2OWN_ELIGIBLE_LENGTHS.has(input.lengthFt);
+const WHY_KAPPA = [
+  { title: "Materiales Premium", desc: "Lámina de aluminio, interior inoxidable, calidad comercial." },
+  { title: "Listo para Salubridad", desc: "Cumple con los estándares de salubridad de EE. UU." },
+  { title: "Flujo Optimizado", desc: "Equipo colocado para servicio rápido y ergonómico." },
+  { title: "Probado en Fábrica", desc: "Cada traila pasa control de calidad antes de entrega." },
+];
 
-  const rent2OwnStateAdjustmentUsd =
-    stateRule.rent2OwnTier === "credit_3000"
-      ? -3000
-      : stateRule.rent2OwnTier === "credit_2000"
-        ? -2000
-        : 0;
+export function QuotePdfPreview({
+  clientName,
+  clientPhone,
+  lengthFt,
+  paymentMode,
+  quote,
+  lineItems,
+  plan2DSnapshot,
+  sheetFinancedAmount,
+  sheetDownPayment,
+  termWeeks = 156,
+  onTermWeeksChange,
+}: QuotePdfPreviewProps) {
+  const today = new Date();
+  const validUntil = new Date(today.getTime() + 15 * 24 * 60 * 60 * 1000);
+  const fmtDate = (d: Date) =>
+    d.toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" });
 
-  const cashTrailerBase = CASH_BASE_TRAILER_USD[input.lengthFt] ?? 24000;
-  const snowconeDiscount = input.trailerKind === "snow_cone" ? 1000 : 0;
-  const fireSuppressionCash =
-    input.trailerKind === "kitchen" && input.hasGasEquipment && !stateRule.caWaBadge ? 3250 : 0;
-  const caWaBadgeCash = stateRule.caWaBadge ? 20000 : 0;
+  const effectiveFinanced =
+    sheetFinancedAmount !== undefined ? sheetFinancedAmount : quote.financedAmount;
+  const effectiveDownPayment =
+    sheetDownPayment !== undefined ? sheetDownPayment : quote.downPaymentUsd;
+  const r2oRow =
+    paymentMode === "rent2own" && quote.rent2OwnEligible
+      ? findNextRent2OwnRow(effectiveFinanced)
+      : quote.rent2OwnRow;
 
-  const equipmentCashTotal = input.equipmentModelKeys.reduce(
-    (sum, key) => sum + (CASH_EQUIPMENT_USD[key] ?? 0),
-    0,
+  const selectedWeekly =
+    termWeeks === 104 ? r2oRow?.wk104 : termWeeks === 208 ? r2oRow?.wk208 : r2oRow?.wk156;
+
+  return (
+    <div className="mx-auto max-w-[1060px] rounded-xl bg-white p-7 text-slate-900 shadow-2xl print:max-w-none print:rounded-none print:p-4 print:shadow-none">
+      {/* Encabezado */}
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-red-600 pb-4">
+        <div>
+          <div className="text-2xl font-black tracking-tight text-slate-950">
+            KAPPA FOOD TRAILERS<span className="text-red-600">.</span>
+          </div>
+          <div className="mt-0.5 text-xs text-slate-500">
+            South Houston, TX · Stanton, CA · 830 244 8110 · kappafoodtrailers.com
+          </div>
+        </div>
+        <div className="text-right text-xs text-slate-500">
+          <div>
+            Emitida <strong className="text-slate-800">{fmtDate(today)}</strong> · Válida hasta{" "}
+            <strong className="text-slate-800">{fmtDate(validUntil)}</strong>
+          </div>
+        </div>
+      </div>
+
+      {/* Preparada para / por */}
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="rounded-lg border border-slate-200 px-4 py-2.5">
+          <div className="text-[10px] font-extrabold tracking-widest text-red-600">
+            PREPARADA PARA
+          </div>
+          <div className="text-sm font-black text-slate-900">
+            {clientName.trim() || `${lengthFt}ft ${quote.stateRule.name}`}
+          </div>
+          {clientPhone && <div className="text-xs text-slate-500">{clientPhone}</div>}
+        </div>
+        <div className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-2.5">
+          <div>
+            <div className="text-[10px] font-extrabold tracking-widest text-slate-400">
+              PREPARADA POR
+            </div>
+            <div className="text-sm font-black text-slate-900">Tony Sanchez</div>
+          </div>
+          <div className="text-right text-xs text-slate-500">
+            <div>830 244 8110</div>
+            <div>{quote.stateRule.name}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Cuerpo 2 columnas */}
+      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+        {/* Columna izquierda */}
+        <div>
+          <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
+            <h3 className="text-xs font-black tracking-wide text-slate-900">
+              <span className="mr-1.5 text-red-600">01</span>Conceptos
+            </h3>
+            <span className="text-[11px] text-slate-400">{lineItems.length} líneas</span>
+          </div>
+
+          <table className="w-full border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-900 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                <th className="px-2.5 py-2 text-left">Cant</th>
+                <th className="px-2.5 py-2 text-left">Descripción</th>
+                <th className="px-2.5 py-2 text-right">Unit</th>
+                <th className="px-2.5 py-2 text-right">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lineItems.map((line, idx) => (
+                <tr key={idx} className="border-b border-slate-200">
+                  <td className="px-2.5 py-2 font-bold text-slate-700">{line.qty}</td>
+                  <td className="px-2.5 py-2 font-medium text-slate-900">{line.name}</td>
+                  <td className="px-2.5 py-2 text-right text-slate-600">
+                    {formatMoneyUsd(line.unitUsd)}
+                  </td>
+                  <td className="px-2.5 py-2 text-right font-extrabold text-slate-950">
+                    {formatMoneyUsd(line.qty * line.unitUsd)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          <div className="mt-6">
+            <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
+              <h3 className="text-xs font-black tracking-wide text-slate-900">
+                <span className="mr-1.5 text-red-600">02</span>Equipo Incluido
+              </h3>
+              <span className="text-[11px] text-slate-400">Estándar en cada construcción</span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {INCLUDED_COLS.map((col, cIdx) => (
+                <div key={cIdx} className="rounded-lg border border-slate-200 p-3">
+                  <ul className="space-y-1.5 text-[11px] leading-snug text-slate-700">
+                    {col.map((txt) => (
+                      <li key={txt} className="flex items-start gap-1.5">
+                        <span className="mt-0.5 font-black text-red-600">✓</span>
+                        <span>{txt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Columna derecha */}
+        <div className="space-y-5">
+          <div>
+            <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
+              <h3 className="text-xs font-black tracking-wide text-slate-900">
+                <span className="mr-1.5 text-red-600">03</span>Plano 2D
+              </h3>
+              <span className="text-[11px] text-slate-400">
+                8.5 × {lengthFt}' · 1 cuadro = 1 ft
+              </span>
+            </div>
+            <div className="flex items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+              {plan2DSnapshot}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between border-b border-slate-900 pb-1">
+              <h3 className="text-xs font-black tracking-wide text-slate-900">
+                <span className="mr-1.5 text-red-600">04</span>Forma de Pago
+              </h3>
+              {paymentMode === "rent2own" && r2oRow && onTermWeeksChange && (
+                <div className="flex items-center gap-1 print:hidden">
+                  {(
+                    [
+                      { weeks: 104, label: "2y" },
+                      { weeks: 156, label: "3y" },
+                      { weeks: 208, label: "4y" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.weeks}
+                      type="button"
+                      onClick={() => onTermWeeksChange(opt.weeks)}
+                      className={`rounded px-2 py-0.5 text-[10px] font-black ${
+                        termWeeks === opt.weeks
+                          ? "bg-red-600 text-white"
+                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-lg border border-slate-200 px-4 py-3 text-xs">
+              {paymentMode === "rent2own" && r2oRow ? (
+                <>
+                  <div className="font-black text-slate-900">
+                    Rent2Own (Financiado · Escalón {formatMoneyUsd(r2oRow.approvedAmount)})
+                  </div>
+                  <div className="mt-0.5 text-slate-600">
+                    Enganche <strong>{formatMoneyUsd(effectiveDownPayment)}</strong> · Financiado{" "}
+                    <strong>{formatMoneyUsd(effectiveFinanced)}</strong>
+                  </div>
+                  <div className="mt-1 text-slate-700">
+                    <span className={termWeeks === 104 ? "rounded bg-yellow-200 px-1 font-black" : ""}>
+                      2y ${r2oRow.wk104}/sem
+                    </span>{" "}
+                    ·{" "}
+                    <span className={termWeeks === 156 ? "rounded bg-yellow-200 px-1 font-black" : ""}>
+                      3y ${r2oRow.wk156}/sem
+                    </span>{" "}
+                    ·{" "}
+                    <span className={termWeeks === 208 ? "rounded bg-yellow-200 px-1 font-black" : ""}>
+                      4y ${r2oRow.wk208}/sem
+                    </span>
+                    {selectedWeekly !== undefined && (
+                      <span className="ml-1.5 text-[11px] font-extrabold text-red-600">
+                        (Elegido: {termWeeks} sem)
+                      </span>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="font-black text-slate-900">Contado (Pago Total)</div>
+                  <div className="mt-0.5 text-slate-500">Liquidación directa de fábrica</div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
+              <h3 className="text-xs font-black tracking-wide text-slate-900">
+                <span className="mr-1.5 text-red-600">05</span>Resumen
+              </h3>
+            </div>
+            <div className="overflow-hidden rounded-lg border border-slate-200">
+              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5 text-xs">
+                <span className="text-slate-600">Subtotal de Equipo y Traila</span>
+                <span className="font-extrabold text-slate-900">
+                  {formatMoneyUsd(quote.totalCash)}
+                </span>
+              </div>
+              <div className="bg-red-600 px-4 py-3 text-white">
+                <div className="text-[10px] font-extrabold uppercase tracking-widest text-red-100">
+                  PRECIO TOTAL CONTADO
+                </div>
+                <div className="text-2xl font-black">{formatMoneyUsd(quote.totalCash)}</div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
+              <h3 className="text-xs font-black tracking-wide text-slate-900">
+                <span className="mr-1.5 text-red-600">06</span>Por qué Kappa
+              </h3>
+              <span className="text-[11px] text-slate-400">Diseñado para el servicio</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {WHY_KAPPA.map((box) => (
+                <div key={box.title} className="rounded-lg border border-slate-200 p-2.5">
+                  <div className="text-xs font-black text-slate-900">{box.title}</div>
+                  <div className="mt-0.5 text-[10px] leading-snug text-slate-500">{box.desc}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Pie */}
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t-2 border-red-600 pt-3 text-[11px]">
+        <div>
+          <strong className="text-red-600">GARANTÍA:</strong> 1 año en estructura y mano de obra.
+        </div>
+        <div className="text-slate-500">
+          <strong className="text-slate-800">ENTREGA:</strong> 4–6 semanas desde confirmación · Envíos a todo EE. UU.
+        </div>
+      </div>
+    </div>
   );
-
-  const promoDiscountCash = input.promo === "discount_2000" ? 2000 : 0;
-  const freightUsd = Math.max(0, input.miles) * stateRule.ratePerMile;
-
-  const totalCash = Math.max(
-    0,
-    cashTrailerBase -
-      snowconeDiscount +
-      fireSuppressionCash +
-      caWaBadgeCash +
-      equipmentCashTotal -
-      promoDiscountCash +
-      input.hiddenCostUsd -
-      Math.max(0, input.sellerDiscountUsd) +
-      freightUsd,
-  );
-
-  if (input.paymentMode === "rent2own" && rent2OwnEligible) {
-    const r2oBase = RENT2OWN_BASE_TRAILER_USD[input.lengthFt] ?? 18030;
-    const sinkPkg = input.sinkInches === 92 ? 1300 : 1200;
-    const backsplash = 100;
-    const hoodPkg = input.lengthFt >= 20 ? 400 : input.lengthFt >= 16 ? 350 : 300;
-    const propaneCages = input.trailerKind === "kitchen" ? 150 : 0;
-    const generatorCage = 75;
-    const windowPrepTable = 260;
-    const gps = 250;
-    const fireR2o = input.trailerKind === "kitchen" && input.hasGasEquipment ? 2000 : 0;
-
-    const equipR2o = input.equipmentModelKeys.reduce(
-      (sum, key) => sum + (RENT2OWN_FINANCEABLE_EQUIPMENT_USD[key] ?? 0),
-      0,
-    );
-
-    const financedAmount = Math.max(
-      0,
-      r2oBase +
-        sinkPkg +
-        backsplash +
-        hoodPkg +
-        propaneCages +
-        generatorCage +
-        windowPrepTable +
-        gps +
-        fireR2o +
-        equipR2o +
-        rent2OwnStateAdjustmentUsd,
-    );
-
-    const row = findNextRent2OwnRow(financedAmount);
-    const minDown = Math.max(0, totalCash - financedAmount);
-    const downPaymentUsd =
-      input.customDownPaymentUsd !== undefined
-        ? Math.max(minDown, input.customDownPaymentUsd)
-        : minDown;
-
-    return {
-      stateRule,
-      rent2OwnEligible,
-      rent2OwnStateAdjustmentUsd,
-      cashTrailerBase,
-      snowconeDiscount,
-      fireSuppressionCash,
-      caWaBadgeCash,
-      equipmentCashTotal,
-      promoDiscountCash,
-      freightUsd,
-      totalCash,
-      financedAmount,
-      rent2OwnRow: row,
-      downPaymentUsd,
-      weeklyByTerm: {
-        years2: row.wk104,
-        years3: row.wk156,
-        years4: row.wk208,
-      },
-    };
-  }
-
-  return {
-    stateRule,
-    rent2OwnEligible,
-    rent2OwnStateAdjustmentUsd,
-    cashTrailerBase,
-    snowconeDiscount,
-    fireSuppressionCash,
-    caWaBadgeCash,
-    equipmentCashTotal,
-    promoDiscountCash,
-    freightUsd,
-    totalCash,
-    financedAmount: 0,
-    rent2OwnRow: null,
-    downPaymentUsd: totalCash,
-    weeklyByTerm: null,
-  };
 }
