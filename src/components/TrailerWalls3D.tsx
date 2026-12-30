@@ -13,6 +13,7 @@ import { FEET_TO_METERS, TRAILER_WIDTH_FT } from "@/lib/trailer-3d";
 const WALL_HEIGHT = 7.5 * FEET_TO_METERS;
 const WALL_T = 0.08;
 const INTERIOR_WHITE_COLOR = "#f2f4f5";
+const INTERIOR_STAINLESS_COLOR = "#9aa3ab";
 const WHEEL_RADIUS = 0.34;
 const AXLE_SPACING_FT = 2.75;
 const WALL_BOTTOM_Y = -0.14;
@@ -22,6 +23,12 @@ type BodyMaterial = {
   metalness: number;
   roughness: number;
 };
+
+function getInteriorSurface(isCalifornia: boolean): BodyMaterial {
+  return isCalifornia
+    ? { color: INTERIOR_STAINLESS_COLOR, metalness: 0.88, roughness: 0.25 }
+    : { color: INTERIOR_WHITE_COLOR, metalness: 0.05, roughness: 0.62 };
+}
 
 function getAxlePositionsM(lengthFt: number): number[] {
   const lengthM = lengthFt * FEET_TO_METERS;
@@ -38,19 +45,23 @@ function WallBox({
   position,
   body,
   interior = false,
+  isCalifornia = false,
 }: {
   size: [number, number, number];
   position: [number, number, number];
   body: BodyMaterial;
   interior?: boolean;
+  isCalifornia?: boolean;
 }) {
+  const interiorMat = getInteriorSurface(isCalifornia);
+  const mat = interior ? interiorMat : body;
   return (
     <mesh position={position} castShadow receiveShadow>
       <boxGeometry args={size} />
       <meshStandardMaterial
-        color={interior ? INTERIOR_WHITE_COLOR : body.color}
-        metalness={interior ? 0.05 : body.metalness}
-        roughness={interior ? 0.62 : body.roughness}
+        color={mat.color}
+        metalness={mat.metalness}
+        roughness={mat.roughness}
       />
     </mesh>
   );
@@ -136,15 +147,18 @@ function EmergencyExitLeaf({
   hM,
   isOpen,
   body,
+  isCalifornia = false,
 }: {
   wM: number;
   hM: number;
   isOpen: boolean;
   body: BodyMaterial;
+  isCalifornia?: boolean;
 }) {
   const pivotRef = useRef<THREE.Group>(null);
   const exitTex = useMemo(() => makeExitSignTexture(), []);
   useEffect(() => () => exitTex?.dispose(), [exitTex]);
+  const interiorMat = getInteriorSurface(isCalifornia);
 
   const frameT = 0.04;
   const leafW = Math.max(0.1, wM - frameT);
@@ -158,7 +172,6 @@ function EmergencyExitLeaf({
 
   return (
     <group>
-      {/* Marco metálico oscuro */}
       <mesh position={[0, hM / 2, 0]} castShadow>
         <boxGeometry args={[wM + frameT, frameT, WALL_T + 0.035]} />
         <meshStandardMaterial color="#181a1c" metalness={0.7} roughness={0.35} />
@@ -176,26 +189,25 @@ function EmergencyExitLeaf({
         <meshStandardMaterial color="#181a1c" metalness={0.7} roughness={0.35} />
       </mesh>
 
-      {/* Tapa abatible tipo ventana (abre hacia +Z exterior) */}
       <group ref={pivotRef} position={[0, hM / 2 - frameT / 2, WALL_T / 2]}>
-        {/* Cara exterior con color del trailer */}
         <mesh position={[0, -leafH / 2, 0.01]} castShadow receiveShadow>
           <boxGeometry args={[leafW, leafH, 0.02]} />
           <meshStandardMaterial color={body.color} metalness={body.metalness} roughness={body.roughness} />
         </mesh>
-        {/* Cara interior blanca */}
         <mesh position={[0, -leafH / 2, -0.01]} castShadow receiveShadow>
           <boxGeometry args={[leafW, leafH, 0.02]} />
-          <meshStandardMaterial color={INTERIOR_WHITE_COLOR} metalness={0.05} roughness={0.62} />
+          <meshStandardMaterial
+            color={interiorMat.color}
+            metalness={interiorMat.metalness}
+            roughness={interiorMat.roughness}
+          />
         </mesh>
-        {/* Barra roja de apertura de emergencia por dentro */}
         <mesh position={[0, -leafH * 0.72, -0.03]}>
           <boxGeometry args={[leafW * 0.65, 0.04, 0.025]} />
           <meshStandardMaterial color="#dc2626" roughness={0.35} metalness={0.2} />
         </mesh>
       </group>
 
-      {/* Letrero luminoso EXIT en la parte superior interior */}
       <group position={[0, hM / 2 + 0.12, -WALL_T / 2 - 0.015]} rotation={[0, Math.PI, 0]}>
         <mesh castShadow>
           <boxGeometry args={[0.32, 0.12, 0.025]} />
@@ -287,13 +299,10 @@ function TvWallCutoutLeaf({
 
   return (
     <group>
-      {/* Gabinete / Menu Box empotrado con bisel negro */}
       <mesh position={[0, 0, -WALL_T * 0.45]} castShadow receiveShadow>
         <boxGeometry args={[wM + 0.02, hM + 0.02, tvDepth]} />
         <meshStandardMaterial color="#090c10" metalness={0.65} roughness={0.32} />
       </mesh>
-
-      {/* Pantalla 48" visible hacia afuera (con UI de menú) */}
       <mesh position={[0, 0, -WALL_T * 0.45 + tvDepth / 2 + 0.004]}>
         <planeGeometry args={[innerW, innerH]} />
         {screenTexture ? (
@@ -309,14 +318,10 @@ function TvWallCutoutLeaf({
           <meshStandardMaterial color="#0f172a" emissive="#38bdf8" emissiveIntensity={0.5} roughness={0.2} />
         )}
       </mesh>
-
-      {/* Barra LED inferior de estado */}
       <mesh position={[0, -innerH / 2 + 0.012, -WALL_T * 0.45 + tvDepth / 2 + 0.008]}>
         <boxGeometry args={[innerW * 0.35, 0.012, 0.006]} />
         <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={1.6} />
       </mesh>
-
-      {/* Tapa exterior abatible tipo toldo */}
       <group ref={pivotRef} position={[0, hM / 2, WALL_T / 2 + 0.014]}>
         <mesh position={[0, -hM / 2, 0.009]} castShadow receiveShadow>
           <boxGeometry args={[wM + 0.01, hM, 0.018]} />
@@ -333,6 +338,7 @@ function WheelCutoutSideWall({
   zPos,
   side,
   interior = false,
+  isCalifornia = false,
   windowsList,
   tvList,
   emergencyWindow,
@@ -344,6 +350,7 @@ function WheelCutoutSideWall({
   zPos: number;
   side: "back" | "front";
   interior?: boolean;
+  isCalifornia?: boolean;
   windowsList?: WindowPlacement[];
   tvList?: Equipment[];
   emergencyWindow?: EmergencyWindowPlacement;
@@ -354,6 +361,7 @@ function WheelCutoutSideWall({
   const halfL = length / 2;
   const axles = useMemo(() => getAxlePositionsM(lengthFt), [lengthFt]);
   const archR = WHEEL_RADIUS + 0.045;
+  const interiorMat = getInteriorSurface(isCalifornia);
 
   const list = windowsList ?? [];
   const sortedWindows = useMemo(
@@ -456,7 +464,6 @@ function WheelCutoutSideWall({
 
   return (
     <group>
-      {/* Capa exterior con el color seleccionado */}
       <mesh position={[0, 0, exteriorZ]} geometry={wallHalfGeo} castShadow receiveShadow>
         <meshStandardMaterial
           color={body.color}
@@ -465,12 +472,11 @@ function WheelCutoutSideWall({
         />
       </mesh>
 
-      {/* Capa interior blanca */}
       <mesh position={[0, 0, interiorZ]} geometry={wallHalfGeo} castShadow receiveShadow>
         <meshStandardMaterial
-          color={INTERIOR_WHITE_COLOR}
-          metalness={0.05}
-          roughness={0.62}
+          color={interiorMat.color}
+          metalness={interiorMat.metalness}
+          roughness={interiorMat.roughness}
         />
       </mesh>
 
@@ -488,6 +494,7 @@ function WheelCutoutSideWall({
             hM={emergencyWindow.heightFt * FEET_TO_METERS}
             isOpen={Boolean(isOpen)}
             body={body}
+            isCalifornia={isCalifornia}
           />
         </group>
       )}
@@ -542,6 +549,7 @@ export function TrailerWalls({
   door,
   porch,
   interior,
+  isCalifornia = false,
   servingWindow,
   windows,
   tvItems,
@@ -554,6 +562,7 @@ export function TrailerWalls({
   door: DoorPlacement;
   porch?: PorchConfig;
   interior: boolean;
+  isCalifornia?: boolean;
   servingWindow: WindowPlacement;
   windows?: WindowPlacement[];
   tvItems?: Equipment[];
@@ -596,23 +605,23 @@ export function TrailerWalls({
         <group>
           {leftSpan > 0.01 && (
             <>
-              <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + WALL_T / 4, wallCenterY, -halfW + leftSpan / 2]} body={body} />
-              <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX - WALL_T / 4, wallCenterY, -halfW + leftSpan / 2]} body={body} interior />
+              <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + WALL_T / 4, wallCenterY, -halfW + leftSpan / 2]} body={body} isCalifornia={isCalifornia} />
+              <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX - WALL_T / 4, wallCenterY, -halfW + leftSpan / 2]} body={body} interior isCalifornia={isCalifornia} />
             </>
           )}
           {rightSpan > 0.01 && (
             <>
-              <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + WALL_T / 4, wallCenterY, -halfW + emEnd + rightSpan / 2]} body={body} />
-              <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX - WALL_T / 4, wallCenterY, -halfW + emEnd + rightSpan / 2]} body={body} interior />
+              <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + WALL_T / 4, wallCenterY, -halfW + emEnd + rightSpan / 2]} body={body} isCalifornia={isCalifornia} />
+              <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX - WALL_T / 4, wallCenterY, -halfW + emEnd + rightSpan / 2]} body={body} interior isCalifornia={isCalifornia} />
             </>
           )}
-          <WallBox size={[WALL_T / 2, bottomH, emW]} position={[wallX + WALL_T / 4, WALL_BOTTOM_Y + bottomH / 2, centerZ]} body={body} />
-          <WallBox size={[WALL_T / 2, bottomH, emW]} position={[wallX - WALL_T / 4, WALL_BOTTOM_Y + bottomH / 2, centerZ]} body={body} interior />
-          <WallBox size={[WALL_T / 2, topH, emW]} position={[wallX + WALL_T / 4, emY2 + topH / 2, centerZ]} body={body} />
-          <WallBox size={[WALL_T / 2, topH, emW]} position={[wallX - WALL_T / 4, emY2 + topH / 2, centerZ]} body={body} interior />
+          <WallBox size={[WALL_T / 2, bottomH, emW]} position={[wallX + WALL_T / 4, WALL_BOTTOM_Y + bottomH / 2, centerZ]} body={body} isCalifornia={isCalifornia} />
+          <WallBox size={[WALL_T / 2, bottomH, emW]} position={[wallX - WALL_T / 4, WALL_BOTTOM_Y + bottomH / 2, centerZ]} body={body} interior isCalifornia={isCalifornia} />
+          <WallBox size={[WALL_T / 2, topH, emW]} position={[wallX + WALL_T / 4, emY2 + topH / 2, centerZ]} body={body} isCalifornia={isCalifornia} />
+          <WallBox size={[WALL_T / 2, topH, emW]} position={[wallX - WALL_T / 4, emY2 + topH / 2, centerZ]} body={body} interior isCalifornia={isCalifornia} />
 
           <group position={[wallX, emY1 + emH / 2, centerZ]} rotation={[0, Math.PI / 2, 0]}>
-            <EmergencyExitLeaf wM={emW} hM={emH} isOpen={isOpen} body={body} />
+            <EmergencyExitLeaf wM={emW} hM={emH} isOpen={isOpen} body={body} isCalifornia={isCalifornia} />
           </group>
         </group>
       );
@@ -621,8 +630,8 @@ export function TrailerWalls({
     if (!hasDoor) {
       return (
         <group>
-          <WallBox size={[WALL_T / 2, wallTotalH, width]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, 0]} body={body} />
-          <WallBox size={[WALL_T / 2, wallTotalH, width]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, 0]} body={body} interior />
+          <WallBox size={[WALL_T / 2, wallTotalH, width]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, 0]} body={body} isCalifornia={isCalifornia} />
+          <WallBox size={[WALL_T / 2, wallTotalH, width]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, 0]} body={body} interior isCalifornia={isCalifornia} />
         </group>
       );
     }
@@ -635,18 +644,18 @@ export function TrailerWalls({
       <group>
         {leftSpan > 0.01 && (
           <>
-            <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, -halfW + leftSpan / 2]} body={body} />
-            <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, -halfW + leftSpan / 2]} body={body} interior />
+            <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, -halfW + leftSpan / 2]} body={body} isCalifornia={isCalifornia} />
+            <WallBox size={[WALL_T / 2, wallTotalH, leftSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, -halfW + leftSpan / 2]} body={body} interior isCalifornia={isCalifornia} />
           </>
         )}
         {rightSpan > 0.01 && (
           <>
-            <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, -halfW + doorEnd + rightSpan / 2]} body={body} />
-            <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, -halfW + doorEnd + rightSpan / 2]} body={body} interior />
+            <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), wallCenterY, -halfW + doorEnd + rightSpan / 2]} body={body} isCalifornia={isCalifornia} />
+            <WallBox size={[WALL_T / 2, wallTotalH, rightSpan]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), wallCenterY, -halfW + doorEnd + rightSpan / 2]} body={body} interior isCalifornia={isCalifornia} />
           </>
         )}
-        <WallBox size={[WALL_T / 2, headerH, doorW]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), doorH + headerH / 2, -halfW + doorStart + doorW / 2]} body={body} />
-        <WallBox size={[WALL_T / 2, headerH, doorW]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), doorH + headerH / 2, -halfW + doorStart + doorW / 2]} body={body} interior />
+        <WallBox size={[WALL_T / 2, headerH, doorW]} position={[wallX + (side === "left" ? -WALL_T / 4 : WALL_T / 4), doorH + headerH / 2, -halfW + doorStart + doorW / 2]} body={body} isCalifornia={isCalifornia} />
+        <WallBox size={[WALL_T / 2, headerH, doorW]} position={[wallX + (side === "left" ? WALL_T / 4 : -WALL_T / 4), doorH + headerH / 2, -halfW + doorStart + doorW / 2]} body={body} interior isCalifornia={isCalifornia} />
       </group>
     );
   };
@@ -659,15 +668,15 @@ export function TrailerWalls({
         zPos={-halfW - WALL_T}
         side="back"
         interior={interior}
+        isCalifornia={isCalifornia}
         tvList={tvItems}
         emergencyWindow={emergencyWindow}
         isOpen={isOpen}
       />
       {renderEndWall("left")}
       {renderEndWall("right")}
-      {/* Postes esquineros traseros */}
-      <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[-halfL - WALL_T / 2, wallCenterY, -halfW - WALL_T / 2]} body={body} />
-      <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[halfL + WALL_T / 2, wallCenterY, -halfW - WALL_T / 2]} body={body} />
+      <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[-halfL - WALL_T / 2, wallCenterY, -halfW - WALL_T / 2]} body={body} isCalifornia={isCalifornia} />
+      <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[halfL + WALL_T / 2, wallCenterY, -halfW - WALL_T / 2]} body={body} isCalifornia={isCalifornia} />
       {!interior && (
         <>
           <WheelCutoutSideWall
@@ -676,15 +685,15 @@ export function TrailerWalls({
             zPos={halfW}
             side="front"
             interior={false}
+            isCalifornia={isCalifornia}
             windowsList={list}
             tvList={tvItems}
             emergencyWindow={emergencyWindow}
             selectedWindowId={selectedWindowId}
             isOpen={isOpen}
           />
-          {/* Postes esquineros frontales */}
-          <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[-halfL - WALL_T / 2, wallCenterY, halfW + WALL_T / 2]} body={body} />
-          <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[halfL + WALL_T / 2, wallCenterY, halfW + WALL_T / 2]} body={body} />
+          <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[-halfL - WALL_T / 2, wallCenterY, halfW + WALL_T / 2]} body={body} isCalifornia={isCalifornia} />
+          <WallBox size={[WALL_T, wallTotalH, WALL_T]} position={[halfL + WALL_T / 2, wallCenterY, halfW + WALL_T / 2]} body={body} isCalifornia={isCalifornia} />
         </>
       )}
     </group>
