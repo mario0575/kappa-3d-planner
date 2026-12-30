@@ -128,14 +128,14 @@ export function Rent2OwnSheetModal({
     >
       <style>{`
         @media print {
-          @page { size: landscape; margin: 4mm; }
+          @page { size: landscape; margin: 3mm; }
           html, body {
             width: 100% !important;
-            height: 100% !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
             background: #ffffff !important;
-            overflow: hidden !important;
+            overflow: visible !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
@@ -143,8 +143,7 @@ export function Rent2OwnSheetModal({
             display: none !important;
           }
           #rent2own-print-root {
-            position: fixed !important;
-            inset: 0 !important;
+            position: static !important;
             display: block !important;
             background: #ffffff !important;
             padding: 0 !important;
@@ -155,15 +154,32 @@ export function Rent2OwnSheetModal({
             max-width: none !important;
             border: none !important;
             box-shadow: none !important;
-            transform: scale(0.84);
-            transform-origin: top left;
+            overflow: visible !important;
           }
           #rent2own-sheet-grid {
             display: grid !important;
-            grid-template-columns: 520px 1fr !important;
+            grid-template-columns: 460px 1fr !important;
             gap: 8px !important;
             overflow: visible !important;
             padding: 0 !important;
+          }
+          #rent2own-left-table {
+            font-size: 7.5px !important;
+            line-height: 1.05 !important;
+          }
+          #rent2own-left-table th,
+          #rent2own-left-table td {
+            padding-top: 0.5px !important;
+            padding-bottom: 0.5px !important;
+          }
+          #rent2own-right-col {
+            font-size: 8.5px !important;
+            line-height: 1.15 !important;
+          }
+          #rent2own-right-col th,
+          #rent2own-right-col td {
+            padding-top: 1px !important;
+            padding-bottom: 1px !important;
           }
         }
       `}</style>
@@ -224,12 +240,12 @@ export function Rent2OwnSheetModal({
               <div className="flex flex-1 items-center justify-center bg-[#f39c9e] px-1">
                 <span>No Credit or 300–599 credit score</span>
               </div>
-              <div className="flex h-36 items-center justify-center bg-[#8fd19e] px-1">
+              <div className="flex h-28 items-center justify-center bg-[#8fd19e] px-1">
                 <span>600 or more</span>
               </div>
             </div>
 
-            <table className="w-full border-collapse font-mono text-[9.5px]">
+            <table id="rent2own-left-table" className="w-full border-collapse font-mono text-[9.5px]">
               <thead>
                 <tr className="border-b border-slate-500 bg-slate-100 text-[9px] font-black">
                   <th className="px-1 py-1 text-left">Approved Amount</th>
@@ -278,7 +294,7 @@ export function Rent2OwnSheetModal({
           </div>
 
           {/* HOJA DERECHA */}
-          <div className="space-y-2 font-mono text-[9.5px]">
+          <div id="rent2own-right-col" className="space-y-2 font-mono text-[9.5px]">
             <table className="w-full border-collapse border border-slate-500">
               <thead>
                 <tr className="bg-[#0b1736] text-white">
