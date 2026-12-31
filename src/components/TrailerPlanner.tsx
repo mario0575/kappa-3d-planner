@@ -1932,54 +1932,60 @@ export function TrailerPlanner() {
           )}
         </main>
 
-        <aside className={`h-full overflow-hidden border-l print:hidden ${isLight ? "border-slate-200" : "border-zinc-800"}`}>
-          <QuoteStepperPanel
-            step={step}
-            setStep={setStep}
-            stateCode={stateCode}
-            onSelectState={setStateCode}
-            trailerKind={trailerType}
-            onSelectKind={handleSelectKind}
-            lengthFt={length}
-            onSelectLength={handleSelectLength}
-            sinkInches={sinkInches}
-            onSelectSink={handleSelectSink}
-            promo={promo}
-            setPromo={setPromo}
-            sellerDiscountUsd={sellerDiscountUsd}
-            setSellerDiscountUsd={setSellerDiscountUsd}
-            hiddenCostUsd={hiddenCostUsd}
-            setHiddenCostUsd={setHiddenCostUsd}
-            miles={miles}
-            setMiles={setMiles}
-            paymentMode={paymentMode}
-            setPaymentMode={setPaymentMode}
-            customDownPayment={customDownPayment}
-            setCustomDownPayment={setCustomDownPayment}
-            clientName={clientName}
-            setClientName={setClientName}
-            clientPhone={clientPhone}
-            setClientPhone={setClientPhone}
-            quote={quote}
-            onAddEquipment={addEquipmentByModelKey}
-            onRemoveEquipment={removeEquipmentByModelKey}
-            equipmentCounts={equipmentCounts}
-            onPrintPdf={() => window.print()}
-            onShareWhatsApp={handleShareWhatsApp}
-            onSaveQuote={handleSaveQuote}
-            isSavingQuote={isSavingQuote}
-            savedQuoteOk={savedQuoteOk}
-            onOpenRent2OwnTable={() => setShowRent2OwnModal(true)}
-            share3DUrl={share3DUrl}
-            onGenerateShare3D={handleGenerateShare3D}
-            onCopyShare3D={handleCopyShare3D}
-            copiedShare3D={copiedShare3D}
-            isSharing3D={isSavingShare3D}
-            lang={lang}
-            theme={theme}
-          />
+        <aside
+          className={`flex h-full flex-col overflow-hidden border-l print:hidden ${
+            isLight ? "border-slate-200" : "border-zinc-800"
+          }`}
+        >
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <QuoteStepperPanel
+              step={step}
+              setStep={setStep}
+              stateCode={stateCode}
+              onSelectState={setStateCode}
+              trailerKind={trailerType}
+              onSelectKind={handleSelectKind}
+              lengthFt={length}
+              onSelectLength={handleSelectLength}
+              sinkInches={sinkInches}
+              onSelectSink={handleSelectSink}
+              promo={promo}
+              setPromo={setPromo}
+              sellerDiscountUsd={sellerDiscountUsd}
+              setSellerDiscountUsd={setSellerDiscountUsd}
+              hiddenCostUsd={hiddenCostUsd}
+              setHiddenCostUsd={setHiddenCostUsd}
+              miles={miles}
+              setMiles={setMiles}
+              paymentMode={paymentMode}
+              setPaymentMode={setPaymentMode}
+              customDownPayment={customDownPayment}
+              setCustomDownPayment={setCustomDownPayment}
+              clientName={clientName}
+              setClientName={setClientName}
+              clientPhone={clientPhone}
+              setClientPhone={setClientPhone}
+              quote={quote}
+              onAddEquipment={addEquipmentByModelKey}
+              onRemoveEquipment={removeEquipmentByModelKey}
+              equipmentCounts={equipmentCounts}
+              onPrintPdf={() => window.print()}
+              onShareWhatsApp={handleShareWhatsApp}
+              onSaveQuote={handleSaveQuote}
+              isSavingQuote={isSavingQuote}
+              savedQuoteOk={savedQuoteOk}
+              onOpenRent2OwnTable={() => setShowRent2OwnModal(true)}
+              share3DUrl={share3DUrl}
+              onGenerateShare3D={handleGenerateShare3D}
+              onCopyShare3D={handleCopyShare3D}
+              copiedShare3D={copiedShare3D}
+              isSharing3D={isSavingShare3D}
+              lang={lang}
+              theme={theme}
+            />
+          </div>
           {step === 5 && (
-            <div className="border-t border-zinc-800 bg-[#0f1013] px-5 py-3">
+            <div className="shrink-0 border-t border-zinc-800 bg-[#0f1013] px-5 py-3">
               <button
                 type="button"
                 onClick={() => setShowProductionPlan(true)}
