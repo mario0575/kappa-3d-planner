@@ -1301,9 +1301,9 @@ const EQUIPMENT_HEIGHT_FT: Record<string, number> = {
   grill24: 1.25,
   stove4q: 1.11,
   stove2q: 1.11,
-  stove4q_oven: 3.15,
-  stove6q_oven: 3.15,
-  griddle_oven: 3.15,
+  stove4q_oven: 3.95,
+  stove6q_oven: 3.95,
+  griddle_oven: 3.95,
   stockpot: 1.89,
   trompo: 2.5,
   bme3: 2.85,
@@ -1408,10 +1408,7 @@ function Equipment3D({ item, lengthFt, allItems, isOpen }: { item: Equipment; le
   const footprint = unrotatedFootprint(item);
   const w = footprint.w * FEET_TO_METERS;
   const d = footprint.h * FEET_TO_METERS;
-  const rawHeightFt =
-    item.type === "stove4q_oven" || item.type === "stove6q_oven" || item.type === "griddle_oven"
-      ? Math.min(item.heightFt ?? 3.15, 3.15)
-      : (item.heightFt ?? EQUIPMENT_HEIGHT_FT[item.type] ?? 2.5);
+  const rawHeightFt = item.heightFt ?? EQUIPMENT_HEIGHT_FT[item.type] ?? 2.5;
   const h = rawHeightFt * FEET_TO_METERS;
   const transform = equipmentWorldTransform(item, lengthFt);
   const yawOffset = MODEL_YAW_OFFSET[item.modelKey] ?? Math.PI;
