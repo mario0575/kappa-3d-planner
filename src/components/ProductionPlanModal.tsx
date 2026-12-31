@@ -152,7 +152,7 @@ export function ProductionPlanModal({
 
     if (inSinkBox) {
       zone = "sink";
-      edge = "right";
+      edge = pt.x >= sinkX + sinkW / 2 ? "right" : "left";
       offsetFt = Math.max(
         0.25,
         Math.min(widthFt - 0.25, Number(((pt.y - padTop) / scaleY).toFixed(2))),
@@ -212,12 +212,13 @@ export function ProductionPlanModal({
 
   function outletCoords(o: OutletMark) {
     if (o.zone === "sink") {
+      const clampedY = Math.max(sinkY + 10, Math.min(sinkY + sinkH - 10, padTop + o.offsetFt * scaleY));
       return {
-        x: sinkX + sinkW * 0.5,
-        y: padTop + o.offsetFt * scaleY,
+        x: o.edge === "left" ? sinkX + 5 : sinkX + sinkW - 5,
+        y: clampedY,
       };
     }
-    const offsetPx = o.zone === "exterior" ? 12 : 10;
+    const offsetPx = o.zone === "exterior" ? 10 : 5;
     if (o.edge === "top") {
       return {
         x: padLeft + o.offsetFt * scaleX,
@@ -243,7 +244,15 @@ export function ProductionPlanModal({
   }
 
   const outletLabel = (o: OutletMark) => {
-    if (o.zone === "sink") return lang === "es" ? "Debajo Sink" : "Under Sink";
+    if (o.zone === "sink") {
+      return o.edge === "left"
+        ? lang === "es"
+          ? "Sink Pared Izq"
+          : "Sink Left Wall"
+        : lang === "es"
+          ? "Sink Pared Der"
+          : "Sink Right Wall";
+    }
     const prefix = o.zone === "exterior" ? "Ext. " : "";
     if (o.edge === "top") return `${prefix}${lang === "es" ? "Lateral" : "Side"}`;
     if (o.edge === "bottom") return `${prefix}${lang === "es" ? "Servicio" : "Service"}`;
@@ -264,16 +273,37 @@ export function ProductionPlanModal({
       className="fixed inset-0 z-50 flex flex-col bg-[#0a0b0e] text-zinc-100 print:static print:bg-white print:text-black"
     >
       <style media="print">{`
+        @page {
+          size: letter portrait;
+          margin: 8mm;
+        }
         @media print {
-          body * { visibility: hidden !important; }
+          html, body {
+            height: auto !important;
+            overflow: visible !important;
+            background: #ffffff !important;
+          }
+          body * {
+            visibility: hidden !important;
+          }
           #production-plan-print-root,
-          #production-plan-print-root * { visibility: visible !important; }
+          #production-plan-print-root * {
+            visibility: visible !important;
+          }
           #production-plan-print-root {
-            position: fixed !important;
-            inset: 0 !important;
+            position: static !important;
+            display: block !important;
+            width: 100% !important;
+            height: auto !important;
+            overflow: visible !important;
             background: #ffffff !important;
             color: #000000 !important;
-            overflow: visible !important;
+            page-break-after: avoid !important;
+            break-after: avoid !important;
+          }
+          #production-plan-print-sheet {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
           }
         }
       `}</style>
@@ -451,8 +481,11 @@ export function ProductionPlanModal({
           </div>
         </aside>
 
-        <main className="overflow-auto bg-zinc-900 p-4 print:bg-white print:p-0">
-          <div className="mx-auto max-w-[1060px] border border-zinc-400 bg-white p-5 text-black shadow-xl print:border-0 print:shadow-none">
+        <main className="overflow-auto bg-zinc-900 p-4 print:overflow-visible print:bg-white print:p-0">
+          <div
+            id="production-plan-print-sheet"
+            className="mx-auto max-w-[1060px] border border-zinc-400 bg-white p-5 text-black shadow-xl print:max-w-none print:border-0 print:p-0 print:shadow-none"
+          >
             <div className="flex flex-wrap items-start justify-between border-b-2 border-black pb-2">
               <div>
                 <p className="font-mono text-[10px] font-bold tracking-widest text-zinc-600">
@@ -484,12 +517,12 @@ export function ProductionPlanModal({
               </div>
             )}
 
-            <div className="mt-3 overflow-x-auto">
+            <div className="mt-3 overflow-x-auto print:overflow-visible">
               <svg
                 ref={svgRef}
                 onClick={handlePlanClick}
                 viewBox={`0 0 ${svgW} ${svgH}`}
-                className="w-full min-w-[780px] cursor-crosshair touch-manipulation select-none font-mono"
+                className="w-full min-w-[780px] cursor-crosshair touch-manipulation select-none font-mono print:min-w-0"
               >
                 {hoodFt > 0 && (
                   <text
@@ -660,10 +693,10 @@ export function ProductionPlanModal({
                       <circle
                         cx={pos.x}
                         cy={pos.y}
-                        r={9}
+                        r={8.5}
                         fill={fill}
                         stroke={o.zone === "exterior" ? "#facc15" : "#ffffff"}
-                        strokeWidth={1.8}
+                        strokeWidth={1.6}
                       />
                       <text
                         x={pos.x}
