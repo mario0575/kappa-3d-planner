@@ -1,4 +1,279 @@
-<style media="print">{`
+import { useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import type {
+  DoorPlacement,
+  EmergencyWindowPlacement,
+  Equipment,
+  WindowPlacement,
+} from "./TrailerPlanner";
+import { formatMoneyUsd } from "../lib/kappa-quote";
+
+type OutletZone = "interior" | "exterior" | "sink";
+type OutletEdge = "top" | "bottom" | "left" | "right";
+
+interface OutletMark {
+  id: string;
+  kind: "GFCI" | "Regular";
+  zone: OutletZone;
+  edge: OutletEdge;
+  offsetFt: number;
+}
+
+export function ProductionPlanModal({
+  open,
+  onClose,
+  clientName,
+  stateCode,
+  stateName,
+  lengthFt,
+  trailerKind,
+  paymentMode,
+  totalCash,
+  items,
+  windows,
+  door,
+  emergencyWindow,
+}: {
+  open: boolean;
+  onClose: () => void;
+  clientName: string;
+  stateCode: string;
+  stateName: string;
+  lengthFt: number;
+  trailerKind: "kitchen" | "snow_cone";
+  paymentMode: "cash" | "rent2own";
+  totalCash: number;
+  items: Equipment[];
+  windows: WindowPlacement[];
+  door: DoorPlacement;
+  emergencyWindow?: EmergencyWindowPlacement;
+}) {
+  const [lang, setLang] = useState<"es" | "en">("es");
+  const [outletMode, setOutletMode] = useState<"GFCI" | "Regular">("GFCI");
+  const [outletZone, setOutletZone] = useState<OutletZone>("interior");
+  const [axles, setAxles] = useState<1 | 2 | 3>(lengthFt >= 24 ? 3 : 2);
+  const [notes, setNotes] = useState<string>("");
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [outlets, setOutlets] = useState<OutletMark[]>([]);
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  const widthFt = 8.5;
+  const interiorItems = useMemo(
+    () => items.filter((i) => i.placement !== "exterior" && i.type !== "sign_basic"),
+    [items],
+  );
+  const exteriorItems = useMemo(
+    () => items.filter((i) => i.placement === "exterior" && i.type !== "sign_basic"),
+    [items],
+  );
+  const noFootprintItems = useMemo(
+    () => items.filter((i) => i.type === "fire_supp" || i.type === "sign_basic"),
+    [items],
+  );
+
+  const sinkItem = useMemo(
+    () => interiorItems.find((i) => i.type.startsWith("sink")),
+    [interiorItems],
+  );
+
+  const hotItems = useMemo(
+    () => interiorItems.filter((i) => i.isHotGas),
+    [interiorItems],
+  );
+  const hoodFt = useMemo(() => {
+    if (!hotItems.length) return 0;
+    const minX = Math.min(...hotItems.map((i) => i.x));
+    const maxX = Math.max(...hotItems.map((i) => i.x + i.w));
+    return Math.max(4, Math.ceil((maxX - minX + 1) * 2) / 2);
+  }, [hotItems]);
+
+  const warnings = useMemo(() => {
+    const list: string[] = [];
+    if (outlets.length === 0) {
+      list.push(
+        lang === "es"
+          ? "No se indicó la ubicación de contactos eléctricos. Confirmar con el vendedor."
+          : "No electrical outlets marked. Confirm with sales rep.",
+      );
+    }
+    const tallOnWheel = interiorItems.some(
+      (i) => i.x >= lengthFt * 0.35 && i.x <= lengthFt * 0.72 && i.h >= 2.4,
+    );
+    if (tallOnWheel) {
+      list.push(
+        lang === "es"
+          ? "Revisar equipo sobre zona de polvera/ejes: validar altura libre final."
+          : "Check equipment near wheel well zone: confirm final clearance.",
+      );
+    }
+    return list;
+  }, [outlets.length, interiorItems, lengthFt, lang]);
+
+  if (!open) return null;
+
+  const scaleX = 46;
+  const scaleY = 38;
+  const tongueW = 130;
+  const padLeft = 78;
+  const padTop = 58;
+  const boxW = lengthFt * scaleX;
+  const boxH = widthFt * scaleY;
+  const svgW = padLeft + boxW + tongueW + 24;
+  const svgH = padTop + boxH + 74;
+
+  const sinkX = sinkItem ? padLeft + sinkItem.x * scaleX : padLeft + boxW - 76;
+  const sinkY = sinkItem ? padTop + sinkItem.y * scaleY : padTop + 16;
+  const sinkW = sinkItem ? Math.max(44, sinkItem.w * scaleX) : 68;
+  const sinkH = sinkItem ? Math.max(70, sinkItem.h * scaleY) : boxH - 32;
+
+  function clientToSvgPoint(clientX: number, clientY: number) {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return {
+      x: ((clientX - rect.left) / rect.width) * svgW,
+      y: ((clientY - rect.top) / rect.height) * svgH,
+    };
+  }
+
+  function handlePlanClick(e: React.MouseEvent<SVGSVGElement>) {
+    const pt = clientToSvgPoint(e.clientX, e.clientY);
+    if (!pt) return;
+
+    const inSinkBox =
+      pt.x >= sinkX - 8 &&
+      pt.x <= sinkX + sinkW + 8 &&
+      pt.y >= sinkY - 8 &&
+      pt.y <= sinkY + sinkH + 8;
+
+    let zone: OutletZone = outletZone;
+    let edge: OutletEdge = "top";
+    let offsetFt = 0;
+
+    if (inSinkBox) {
+      zone = "sink";
+      edge = pt.x >= sinkX + sinkW / 2 ? "right" : "left";
+      offsetFt = Math.max(
+        0.25,
+        Math.min(widthFt - 0.25, Number(((pt.y - padTop) / scaleY).toFixed(2))),
+      );
+    } else {
+      const outsideTop = pt.y < padTop - 2;
+      const outsideBottom = pt.y > padTop + boxH + 2;
+      const outsideLeft = pt.x < padLeft - 2;
+      const outsideRight = pt.x > padLeft + boxW + 2;
+      const isOutside = outsideTop || outsideBottom || outsideLeft || outsideRight;
+      zone = isOutside ? "exterior" : "interior";
+
+      const dTop = Math.abs(pt.y - padTop);
+      const dBottom = Math.abs(pt.y - (padTop + boxH));
+      const dLeft = Math.abs(pt.x - padLeft);
+      const dRight = Math.abs(pt.x - (padLeft + boxW));
+      const minD = Math.min(dTop, dBottom, dLeft, dRight);
+
+      if (minD === dTop) {
+        edge = "top";
+        offsetFt = Math.max(0.25, Math.min(lengthFt - 0.25, Number(((pt.x - padLeft) / scaleX).toFixed(2))));
+      } else if (minD === dBottom) {
+        edge = "bottom";
+        offsetFt = Math.max(0.25, Math.min(lengthFt - 0.25, Number(((pt.x - padLeft) / scaleX).toFixed(2))));
+      } else if (minD === dLeft) {
+        edge = "left";
+        offsetFt = Math.max(0.25, Math.min(widthFt - 0.25, Number(((pt.y - padTop) / scaleY).toFixed(2))));
+      } else {
+        edge = "right";
+        offsetFt = Math.max(0.25, Math.min(widthFt - 0.25, Number(((pt.y - padTop) / scaleY).toFixed(2))));
+      }
+    }
+
+    setOutlets((prev) => {
+      const existingIdx = prev.findIndex(
+        (o) => o.zone === zone && o.edge === edge && Math.abs(o.offsetFt - offsetFt) <= 0.75,
+      );
+      if (existingIdx !== -1) {
+        return prev.filter((_, idx) => idx !== existingIdx);
+      }
+      return [
+        ...prev,
+        {
+          id: `${zone}-${edge}-${offsetFt}-${Date.now()}`,
+          kind: outletMode,
+          zone,
+          edge,
+          offsetFt,
+        },
+      ];
+    });
+  }
+
+  function removeOutlet(id: string) {
+    setOutlets((prev) => prev.filter((o) => o.id !== id));
+  }
+
+  function outletCoords(o: OutletMark) {
+    if (o.zone === "sink") {
+      const clampedY = Math.max(sinkY + 10, Math.min(sinkY + sinkH - 10, padTop + o.offsetFt * scaleY));
+      return {
+        x: o.edge === "left" ? sinkX + 5 : sinkX + sinkW - 5,
+        y: clampedY,
+      };
+    }
+    const offsetPx = o.zone === "exterior" ? 10 : 5;
+    if (o.edge === "top") {
+      return {
+        x: padLeft + o.offsetFt * scaleX,
+        y: o.zone === "exterior" ? padTop - offsetPx : padTop + offsetPx,
+      };
+    }
+    if (o.edge === "bottom") {
+      return {
+        x: padLeft + o.offsetFt * scaleX,
+        y: o.zone === "exterior" ? padTop + boxH + offsetPx : padTop + boxH - offsetPx,
+      };
+    }
+    if (o.edge === "left") {
+      return {
+        x: o.zone === "exterior" ? padLeft - offsetPx : padLeft + offsetPx,
+        y: padTop + o.offsetFt * scaleY,
+      };
+    }
+    return {
+      x: o.zone === "exterior" ? padLeft + boxW + offsetPx : padLeft + boxW - offsetPx,
+      y: padTop + o.offsetFt * scaleY,
+    };
+  }
+
+  const outletLabel = (o: OutletMark) => {
+    if (o.zone === "sink") {
+      return o.edge === "left"
+        ? lang === "es"
+          ? "Sink Pared Izq"
+          : "Sink Left Wall"
+        : lang === "es"
+          ? "Sink Pared Der"
+          : "Sink Right Wall";
+    }
+    const prefix = o.zone === "exterior" ? "Ext. " : "";
+    if (o.edge === "top") return `${prefix}${lang === "es" ? "Lateral" : "Side"}`;
+    if (o.edge === "bottom") return `${prefix}${lang === "es" ? "Servicio" : "Service"}`;
+    if (o.edge === "left") return `${prefix}${lang === "es" ? "Trasera" : "Rear"}`;
+    return `${prefix}${lang === "es" ? "Frente/Sink" : "Front/Sink"}`;
+  };
+
+  const gfciCount = outlets.filter((o) => o.kind === "GFCI").length;
+  const regularCount = outlets.filter((o) => o.kind === "Regular").length;
+  const interiorOutletCount = outlets.filter((o) => o.zone === "interior").length;
+  const exteriorOutletCount = outlets.filter((o) => o.zone === "exterior").length;
+  const sinkOutletCount = outlets.filter((o) => o.zone === "sink").length;
+  const todayStr = new Date().toLocaleDateString("es-MX");
+
+  const content = (
+    <div
+      id="production-plan-print-root"
+      className="fixed inset-0 z-50 flex flex-col bg-[#0a0b0e] text-zinc-100"
+    >
+      <style media="print">{`
         @page {
           size: letter portrait;
           margin: 6mm;
@@ -16,8 +291,7 @@
             display: none !important;
           }
           #production-plan-print-root {
-            position: relative !important;
-            inset: auto !important;
+            position: static !important;
             display: block !important;
             width: 100% !important;
             height: auto !important;
@@ -25,7 +299,10 @@
             background: #ffffff !important;
             color: #000000 !important;
           }
-          #production-plan-print-root .grid,
+          #production-plan-print-root .print-hide,
+          #production-plan-print-root aside {
+            display: none !important;
+          }
           #production-plan-print-root main {
             display: block !important;
             height: auto !important;
@@ -50,3 +327,555 @@
           }
         }
       `}</style>
+
+      <header className="print-hide flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-[#111318] px-4 py-2.5">
+        <div className="text-xs">
+          <span className="font-black tracking-widest text-zinc-400">
+            PAQUETE DE PRODUCCIÓN
+          </span>
+          <span className="mx-2 text-zinc-600">·</span>
+          <strong className="text-white">
+            {clientName || "Cliente"} · {widthFt} × {lengthFt} ft
+          </strong>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded bg-zinc-800 px-2 py-1 text-[10px] font-bold text-zinc-300">
+            {savedNotice ? "GUARDADO" : "BORRADOR"}
+          </span>
+          <div className="flex rounded border border-zinc-700 bg-zinc-950 p-0.5 text-[11px] font-black">
+            <button
+              type="button"
+              onClick={() => setLang("es")}
+              className={`rounded px-2 py-0.5 ${lang === "es" ? "bg-white text-black" : "text-zinc-400"}`}
+            >
+              ES
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang("en")}
+              className={`rounded px-2 py-0.5 ${lang === "en" ? "bg-white text-black" : "text-zinc-400"}`}
+            >
+              EN
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSavedNotice(true);
+              setTimeout(() => setSavedNotice(false), 2000);
+            }}
+            className="rounded border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-bold hover:bg-zinc-800"
+          >
+            Guardar
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded bg-red-600 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-red-700"
+          >
+            Descargar plano de producción (PDF)
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-bold hover:bg-zinc-800"
+          >
+            Cerrar
+          </button>
+        </div>
+      </header>
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[285px_1fr]">
+        <aside className="space-y-4 overflow-y-auto border-r border-zinc-800 bg-[#0f1116] p-4 text-xs">
+          <div>
+            <p className="text-[10px] font-black tracking-widest text-zinc-400">
+              CONTACTOS ELÉCTRICOS
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              {(["GFCI", "Regular"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setOutletMode(m)}
+                  className={`rounded border py-1.5 font-bold ${
+                    outletMode === m
+                      ? "border-white bg-white text-black"
+                      : "border-zinc-700 bg-zinc-900 text-zinc-300"
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-2 grid grid-cols-3 gap-1 text-[10px] font-bold">
+              {(
+                [
+                  { id: "interior", label: "Interior" },
+                  { id: "exterior", label: "Exterior" },
+                  { id: "sink", label: "Bajo Sink" },
+                ] as const
+              ).map((z) => (
+                <button
+                  key={z.id}
+                  type="button"
+                  onClick={() => setOutletZone(z.id)}
+                  className={`rounded border py-1 ${
+                    outletZone === z.id
+                      ? "border-red-500 bg-red-600/25 text-red-200"
+                      : "border-zinc-800 bg-zinc-950 text-zinc-400"
+                  }`}
+                >
+                  {z.label}
+                </button>
+              ))}
+            </div>
+
+            <p className="mt-1.5 text-[11px] text-zinc-400">
+              Toca o haz clic adentro para interior, afuera para exterior, o en el recuadro rojo del sink. Toca un contacto para quitarlo.
+            </p>
+
+            {outlets.length > 0 && (
+              <div className="mt-2.5 space-y-1.5">
+                {outlets.map((o, idx) => (
+                  <div
+                    key={o.id}
+                    className="flex items-center justify-between rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-[10px]"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className={`inline-block h-2 w-2 rounded-full ${
+                          o.kind === "GFCI" ? "bg-red-500" : "bg-sky-500"
+                        }`}
+                      />
+                      <strong>{idx + 1}.</strong> {o.kind} · {outletLabel(o)} ·{" "}
+                      {Math.round(o.offsetFt * 12)}"
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeOutlet(o.id)}
+                      className="rounded px-1 text-zinc-400 hover:bg-red-600 hover:text-white"
+                      title="Quitar contacto"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <p className="text-[10px] font-black tracking-widest text-zinc-400">
+              EJES (POLVERAS)
+            </p>
+            <div className="mt-2 grid grid-cols-3 gap-1.5">
+              {([1, 2, 3] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setAxles(n)}
+                  className={`rounded border py-1.5 font-black ${
+                    axles === n
+                      ? "border-white bg-white text-black"
+                      : "border-zinc-700 bg-zinc-900 text-zinc-300"
+                  }`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="text-[10px] font-black tracking-widest text-zinc-400">
+              NOTAS DEL PLANO
+            </label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={5}
+              placeholder="Indicaciones especiales para taller..."
+              className="mt-1.5 w-full rounded border border-zinc-700 bg-zinc-950 p-2 text-xs text-white"
+            />
+          </div>
+        </aside>
+
+        <main className="overflow-auto bg-zinc-900 p-4">
+          <div
+            id="production-plan-print-sheet"
+            className="mx-auto max-w-[1060px] border border-zinc-400 bg-white p-5 text-black shadow-xl"
+          >
+            <div className="flex flex-wrap items-start justify-between border-b-2 border-black pb-2">
+              <div>
+                <p className="font-mono text-[10px] font-bold tracking-widest text-zinc-600">
+                  KAPPA FOOD TRAILERS · MANUFACTURING WORKSHOP
+                </p>
+                <h2 className="text-xl font-black tracking-tight">
+                  {lang === "es"
+                    ? "PLANO DE PRODUCCIÓN — VISTA EN PLANTA"
+                    : "PRODUCTION PLAN — TOP VIEW"}
+                </h2>
+              </div>
+              <div className="text-right font-mono text-[10px] leading-snug">
+                <div>
+                  {widthFt} × {lengthFt} FT · {lengthFt}FT ENCLOSED{" "}
+                  {trailerKind === "snow_cone" ? "SNOWCONE" : "KITCHEN READY"}
+                </div>
+                <div>UNIDADES: PULGADAS (") · REJILLA 1 FT</div>
+                <div>
+                  DESTINO: {stateName.toUpperCase()} ({stateCode})
+                </div>
+              </div>
+            </div>
+
+            {warnings.length > 0 && (
+              <div className="mt-2.5 space-y-1 border border-zinc-800 bg-zinc-50 px-3 py-2 font-mono text-[10px]">
+                {warnings.map((w, idx) => (
+                  <div key={idx}>▲ ATENCIÓN: {w}</div>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-3 overflow-x-auto">
+              <svg
+                ref={svgRef}
+                onClick={handlePlanClick}
+                viewBox={`0 0 ${svgW} ${svgH}`}
+                className="w-full min-w-[780px] cursor-crosshair touch-manipulation select-none font-mono"
+              >
+                {hoodFt > 0 && (
+                  <text
+                    x={padLeft + boxW / 2}
+                    y={16}
+                    textAnchor="middle"
+                    fontSize={10}
+                    fontWeight="bold"
+                  >
+                    CAMPANA {hoodFt} FT · LÍNEA INTERIOR {lengthFt * 12}"
+                  </text>
+                )}
+
+                <rect
+                  x={padLeft - 22}
+                  y={padTop - 22}
+                  width={boxW + 44}
+                  height={boxH + 44}
+                  fill="#f8fafc"
+                  stroke="#cbd5e1"
+                  strokeDasharray="4 4"
+                />
+
+                <rect
+                  x={padLeft}
+                  y={padTop}
+                  width={boxW}
+                  height={boxH}
+                  fill="#ffffff"
+                  stroke="#0f172a"
+                  strokeWidth={2.5}
+                />
+
+                <rect
+                  x={sinkX}
+                  y={sinkY}
+                  width={sinkW}
+                  height={sinkH}
+                  fill="rgba(220, 38, 38, 0.06)"
+                  stroke="#dc2626"
+                  strokeWidth={1.6}
+                  strokeDasharray="4 3"
+                />
+
+                {Array.from({ length: lengthFt + 1 }, (_, i) => (
+                  <line
+                    key={`gx-${i}`}
+                    x1={padLeft + i * scaleX}
+                    y1={padTop}
+                    x2={padLeft + i * scaleX}
+                    y2={padTop + boxH}
+                    stroke="#e2e8f0"
+                    strokeWidth={0.7}
+                  />
+                ))}
+
+                <text
+                  x={padLeft - 48}
+                  y={padTop + boxH / 2}
+                  textAnchor="middle"
+                  fontSize={9}
+                  transform={`rotate(-90 ${padLeft - 48} ${padTop + boxH / 2})`}
+                >
+                  {door.wall === "left" ? "PUERTA 36\" — ABRE HACIA AFUERA" : "PARED IZQ"}
+                </text>
+
+                {interiorItems.map((it, idx) => {
+                  const x = padLeft + it.x * scaleX;
+                  const y = padTop + it.y * scaleY;
+                  const w = Math.max(18, it.w * scaleX);
+                  const h = Math.max(18, it.h * scaleY);
+                  return (
+                    <g key={it.id}>
+                      <rect
+                        x={x}
+                        y={y}
+                        width={w}
+                        height={h}
+                        fill="#f8fafc"
+                        stroke="#0f172a"
+                        strokeWidth={1.3}
+                      />
+                      <circle cx={x + 10} cy={y + 10} r={8} fill="#0f172a" />
+                      <text
+                        x={x + 10}
+                        y={y + 13}
+                        textAnchor="middle"
+                        fontSize={8.5}
+                        fill="#fff"
+                        fontWeight="bold"
+                      >
+                        {idx + 1}
+                      </text>
+                      <text
+                        x={x + w / 2}
+                        y={y + h / 2 + 3}
+                        textAnchor="middle"
+                        fontSize={7.5}
+                        fill="#0f172a"
+                      >
+                        {it.name.slice(0, 18)}
+                      </text>
+                      <text
+                        x={x + w / 2}
+                        y={y + h - 4}
+                        textAnchor="middle"
+                        fontSize={7}
+                        fill="#475569"
+                      >
+                        {Math.round(it.w * 12)}"
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {windows.map((win, idx) => {
+                  const wx = padLeft + win.offsetFt * scaleX;
+                  const ww = win.widthFt * scaleX;
+                  return (
+                    <g key={win.id ?? idx}>
+                      <rect
+                        x={wx}
+                        y={padTop + boxH - 8}
+                        width={ww}
+                        height={10}
+                        fill="#0f172a"
+                      />
+                      <text
+                        x={wx + ww / 2}
+                        y={padTop + boxH + 36}
+                        textAnchor="middle"
+                        fontSize={8.5}
+                        fontWeight="bold"
+                      >
+                        VENTANA {idx + 1} · {Math.round(win.widthFt * 12)}"
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {emergencyWindow?.enabled && (
+                  <g>
+                    <rect
+                      x={
+                        emergencyWindow.wall === "right"
+                          ? padLeft + boxW - 4
+                          : padLeft + emergencyWindow.offsetFt * scaleX
+                      }
+                      y={
+                        emergencyWindow.wall === "back"
+                          ? padTop - 4
+                          : emergencyWindow.wall === "front"
+                            ? padTop + boxH - 4
+                            : padTop + emergencyWindow.offsetFt * scaleY
+                      }
+                      width={emergencyWindow.wall === "right" ? 8 : emergencyWindow.widthFt * scaleX}
+                      height={emergencyWindow.wall === "right" ? emergencyWindow.widthFt * scaleY : 8}
+                      fill="#dc2626"
+                    />
+                  </g>
+                )}
+
+                {outlets.map((o, idx) => {
+                  const pos = outletCoords(o);
+                  const fill = o.kind === "GFCI" ? "#dc2626" : "#2563eb";
+                  return (
+                    <g key={o.id}>
+                      <circle
+                        cx={pos.x}
+                        cy={pos.y}
+                        r={8.5}
+                        fill={fill}
+                        stroke={o.zone === "exterior" ? "#facc15" : "#ffffff"}
+                        strokeWidth={1.6}
+                      />
+                      <text
+                        x={pos.x}
+                        y={pos.y + 3}
+                        textAnchor="middle"
+                        fontSize={8}
+                        fill="#fff"
+                        fontWeight="bold"
+                      >
+                        {idx + 1}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                <polygon
+                  points={`${padLeft + boxW},${padTop + boxH * 0.25} ${padLeft + boxW + tongueW},${padTop + boxH * 0.5} ${padLeft + boxW},${padTop + boxH * 0.75}`}
+                  fill="#f8fafc"
+                  stroke="#0f172a"
+                  strokeWidth={2}
+                />
+                <text
+                  x={padLeft + boxW + tongueW * 0.52}
+                  y={padTop + boxH * 0.5 + 3}
+                  textAnchor="middle"
+                  fontSize={8.5}
+                  fontWeight="bold"
+                >
+                  FRENTE · ENGANCHE
+                </text>
+
+                {exteriorItems.map((ext) => (
+                  <g key={ext.id}>
+                    <rect
+                      x={padLeft + boxW + 12}
+                      y={padTop + (ext.y / widthFt) * boxH}
+                      width={62}
+                      height={22}
+                      fill="#e2e8f0"
+                      stroke="#0f172a"
+                    />
+                    <text
+                      x={padLeft + boxW + 43}
+                      y={padTop + (ext.y / widthFt) * boxH + 14}
+                      textAnchor="middle"
+                      fontSize={7.5}
+                      fontWeight="bold"
+                    >
+                      {ext.modelKey === "tanque_lp" ? "LP GAS" : "GEN 12KW"}
+                    </text>
+                  </g>
+                ))}
+
+                <text
+                  x={padLeft + boxW / 2}
+                  y={padTop + boxH + 62}
+                  textAnchor="middle"
+                  fontSize={10}
+                  fontWeight="bold"
+                >
+                  TOTAL {lengthFt}'-0" ({lengthFt * 12}")
+                </text>
+              </svg>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-zinc-300 pt-2 font-mono text-[10px]">
+              <span>● CONTACTO GFCI ({gfciCount})</span>
+              <span>● CONTACTO REGULAR ({regularCount})</span>
+              <span>INT: {interiorOutletCount} · EXT: {exteriorOutletCount} · SINK: {sinkOutletCount}</span>
+              <span>□ CAMPANA {hoodFt} FT</span>
+              <span>EJES: {axles}</span>
+              <span>PAGO: {paymentMode === "rent2own" ? "RENT2OWN" : "CONTADO"}</span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-[1.4fr_1fr]">
+              <div className="border border-zinc-400">
+                <table className="w-full border-collapse font-mono text-[10px]">
+                  <thead>
+                    <tr className="border-b border-zinc-400 bg-zinc-100 text-left">
+                      <th className="p-1.5">#</th>
+                      <th className="p-1.5">EQUIPO</th>
+                      <th className="p-1.5">CANT</th>
+                      <th className="p-1.5">LARGO</th>
+                      <th className="p-1.5">MONTAJE</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {interiorItems.map((it, idx) => (
+                      <tr key={it.id} className="border-b border-zinc-200">
+                        <td className="p-1.5 font-bold">{idx + 1}</td>
+                        <td className="p-1.5">{it.name}</td>
+                        <td className="p-1.5">1</td>
+                        <td className="p-1.5">{Math.round(it.w * 12)}"</td>
+                        <td className="p-1.5 uppercase">{it.placement}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="p-2 font-mono text-[9.5px] text-zinc-700">
+                  <div>
+                    CONTACTOS:{" "}
+                    {outlets.length
+                      ? outlets
+                          .map(
+                            (o, i) =>
+                              `${i + 1}. ${o.kind} (${outletLabel(o)} ${Math.round(o.offsetFt * 12)}")`,
+                          )
+                          .join(" · ")
+                      : "—"}
+                  </div>
+                  <div className="mt-0.5">
+                    SIN HUELLA EN PISO:{" "}
+                    {noFootprintItems.length
+                      ? noFootprintItems.map((i) => i.name).join(" · ")
+                      : "—"}
+                  </div>
+                  <div className="mt-0.5">NOTAS: {notes.trim() || "—"}</div>
+                </div>
+              </div>
+
+              <div className="border border-zinc-400 font-mono text-[10px]">
+                <div className="border-b border-zinc-400 bg-zinc-900 px-2.5 py-1.5 font-black text-white">
+                  KAPPA FOOD TRAILERS
+                </div>
+                <div className="divide-y divide-zinc-200">
+                  <div className="flex justify-between px-2.5 py-1">
+                    <span className="text-zinc-500">CLIENTE</span>
+                    <span className="font-bold">{clientName || "—"}</span>
+                  </div>
+                  <div className="flex justify-between px-2.5 py-1">
+                    <span className="text-zinc-500">VENDEDOR</span>
+                    <span>Tony Sanchez</span>
+                  </div>
+                  <div className="flex justify-between px-2.5 py-1">
+                    <span className="text-zinc-500">FECHA</span>
+                    <span>{todayStr}</span>
+                  </div>
+                  <div className="flex justify-between px-2.5 py-1">
+                    <span className="text-zinc-500">TAMAÑO</span>
+                    <span>
+                      {widthFt} × {lengthFt} ft
+                    </span>
+                  </div>
+                  <div className="flex justify-between px-2.5 py-1">
+                    <span className="text-zinc-500">ESTADO</span>
+                    <span>{stateName}</span>
+                  </div>
+                  <div className="flex justify-between px-2.5 py-1">
+                    <span className="text-zinc-500">TOTAL</span>
+                    <span className="font-bold">{formatMoneyUsd(totalCash)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+
+  return typeof document !== "undefined" ? createPortal(content, document.body) : content;
+}
