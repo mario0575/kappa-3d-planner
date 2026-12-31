@@ -858,6 +858,51 @@ function NightLightsAndPlate3D({ lengthFt }: { lengthFt: number }) {
   );
 }
 
+function FoldingExteriorShelf({
+  extW,
+  exteriorDepth,
+  shelfY,
+  isOpen,
+}: {
+  extW: number;
+  exteriorDepth: number;
+  shelfY: number;
+  isOpen: boolean;
+}) {
+  const hingeRef = useRef<THREE.Group>(null);
+
+  useFrame((_, delta) => {
+    if (!hingeRef.current) return;
+    // Baja hacia abajo cuando está cerrada la tapa y sube a horizontal al abrir
+    const targetX = isOpen ? 0 : Math.PI * 0.48;
+    hingeRef.current.rotation.x = THREE.MathUtils.lerp(
+      hingeRef.current.rotation.x,
+      targetX,
+      Math.min(1, delta * 5.0),
+    );
+  });
+
+  return (
+    <group ref={hingeRef} position={[0, shelfY, WALL_T]}>
+      <SteelBox
+        size={[extW, 0.05, exteriorDepth]}
+        position={[0, -0.025, exteriorDepth / 2]}
+        color="#cfd6da"
+        metalness={0.88}
+        roughness={0.22}
+      />
+      {[-extW * 0.38, extW * 0.38].map((bx) => (
+        <SteelBox
+          key={bx}
+          size={[0.04, 0.22, exteriorDepth * 0.7]}
+          position={[bx, -0.135, exteriorDepth * 0.35]}
+          color="#52585e"
+        />
+      ))}
+    </group>
+  );
+}
+
 function ServingCounters3D({
   windowsList,
   items,
@@ -924,21 +969,12 @@ function ServingCounters3D({
         return (
           <group key={win.id ?? idx}>
             <group position={[extCenterX, 0, wallZ]}>
-              <SteelBox
-                size={[extW, 0.05, exteriorDepth]}
-                position={[0, shelfY - 0.025, WALL_T + exteriorDepth / 2]}
-                color="#cfd6da"
-                metalness={0.88}
-                roughness={0.22}
+              <FoldingExteriorShelf
+                extW={extW}
+                exteriorDepth={exteriorDepth}
+                shelfY={shelfY}
+                isOpen={isOpen}
               />
-              {[-extW * 0.38, extW * 0.38].map((bx) => (
-                <SteelBox
-                  key={bx}
-                  size={[0.04, 0.22, exteriorDepth * 0.7]}
-                  position={[bx, shelfY - 0.16, WALL_T + exteriorDepth * 0.35]}
-                  color="#52585e"
-                />
-              ))}
             </group>
             {showCounter &&
               !hasTortillaInFront &&
