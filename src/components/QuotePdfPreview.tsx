@@ -1,31 +1,9 @@
-import type { ReactNode } from "react";
-import {
-  findNextRent2OwnRow,
-  formatMoneyUsd,
-  formatWholeUsd,
-  PaymentMode,
-  type QuoteCalculationResult,
-} from "../lib/kappa-quote";
-import type { Rent2OwnTermWeeks } from "./Rent2OwnSheetModal";
+import { formatMoneyUsd, type QuoteCalculation } from "../lib/kappa-quote";
 
 export interface QuoteLineItem {
   qty: number;
   name: string;
   unitUsd: number;
-}
-
-interface QuotePdfPreviewProps {
-  clientName: string;
-  clientPhone: string;
-  lengthFt: number;
-  paymentMode: PaymentMode;
-  quote: QuoteCalculationResult;
-  lineItems: QuoteLineItem[];
-  plan2DSnapshot: ReactNode;
-  sheetFinancedAmount?: number;
-  sheetDownPayment?: number;
-  termWeeks?: Rent2OwnTermWeeks;
-  onTermWeeksChange?: (weeks: Rent2OwnTermWeeks) => void;
 }
 
 const INCLUDED_COLS = [
@@ -44,6 +22,7 @@ const INCLUDED_COLS = [
     "Jaula para Generador (Acero Tubular con Puerta con Cerradura)",
     "Tubería de Gas LP en Acero Negro con Válvulas de Cierre",
     "Regulador de Gas de Alta Presión",
+    "Conexión Exterior de Gas LP",
     "Jaula Ventilada y Segura para Tanque de Gas LP",
     "Tanque de Agua Limpia de 30 Galones",
     "Tanque de Agua Sucia de 40 Galones",
@@ -62,13 +41,6 @@ const INCLUDED_COLS = [
   ],
 ];
 
-const WHY_KAPPA = [
-  { title: "Materiales Premium", desc: "Lámina de aluminio, interior inoxidable, calidad comercial." },
-  { title: "Listo para Salubridad", desc: "Cumple con los estándares de salubridad de EE. UU." },
-  { title: "Flujo Optimizado", desc: "Equipo colocado para servicio rápido y ergonómico." },
-  { title: "Probado en Fábrica", desc: "Cada traila pasa control de calidad antes de entrega." },
-];
-
 export function QuotePdfPreview({
   clientName,
   clientPhone,
@@ -77,294 +49,288 @@ export function QuotePdfPreview({
   quote,
   lineItems,
   plan2DSnapshot,
-  sheetFinancedAmount,
-  sheetDownPayment,
-  termWeeks,
-  onTermWeeksChange,
-}: QuotePdfPreviewProps) {
+}: {
+  clientName: string;
+  clientPhone: string;
+  lengthFt: number;
+  paymentMode: "cash" | "rent2own";
+  quote: QuoteCalculation;
+  lineItems: QuoteLineItem[];
+  plan2DSnapshot: React.ReactNode;
+}) {
   const today = new Date();
   const validUntil = new Date(today.getTime() + 15 * 24 * 60 * 60 * 1000);
   const fmtDate = (d: Date) =>
     d.toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" });
 
-  const effectiveFinanced =
-    sheetFinancedAmount !== undefined ? sheetFinancedAmount : quote.financedAmount;
-  const effectiveDownPayment =
-    sheetDownPayment !== undefined ? sheetDownPayment : quote.downPaymentUsd;
-  const r2oRow =
-    paymentMode === "rent2own" && quote.rent2OwnEligible
-      ? findNextRent2OwnRow(effectiveFinanced)
-      : quote.rent2OwnRow;
+  const subtotalUsd = lineItems.reduce((acc, l) => acc + l.unitUsd * l.qty, 0);
 
   return (
-    <div className="mx-auto max-w-[1060px] rounded-xl bg-white p-7 text-slate-900 shadow-2xl print:max-w-none print:rounded-none print:p-4 print:shadow-none">
-      {/* Encabezado */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-red-600 pb-4">
-        <div>
-          <div className="text-2xl font-black tracking-tight text-slate-950">
-            KAPPA FOOD TRAILERS<span className="text-red-600">.</span>
-          </div>
-          <div className="mt-0.5 text-xs text-slate-500">
-            South Houston, TX · Stanton, CA · 830 244 8110 · kappafoodtrailers.com
-          </div>
-        </div>
-        <div className="text-right text-xs text-slate-500">
-          <div>
-            Emitida <strong className="text-slate-800">{fmtDate(today)}</strong> · Válida hasta{" "}
-            <strong className="text-slate-800">{fmtDate(validUntil)}</strong>
-          </div>
-        </div>
-      </div>
+    <div id="quote-pdf-print-root" className="mx-auto w-full max-w-[1120px] bg-white text-slate-900 shadow-2xl print:max-w-none print:shadow-none">
+      <style media="print">{`
+        @page {
+          size: letter portrait;
+          margin: 5mm;
+        }
+        @media print {
+          #quote-pdf-print-root {
+            width: 100% !important;
+            max-width: none !important;
+            box-shadow: none !important;
+            zoom: 0.66;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+          #quote-pdf-grid {
+            display: grid !important;
+            grid-template-columns: 1.28fr 0.92fr !important;
+            gap: 16px !important;
+            align-items: start !important;
+          }
+          #quote-included-grid {
+            display: grid !important;
+            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+            gap: 8px !important;
+          }
+          #quote-why-grid {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 8px !important;
+          }
+        }
+      `}</style>
 
-      {/* Preparada para / por */}
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-lg border border-slate-200 px-4 py-2.5">
-          <div className="text-[10px] font-extrabold tracking-widest text-red-600">
-            PREPARADA PARA
-          </div>
-          <div className="text-sm font-black text-slate-900">
-            {clientName.trim() || `${lengthFt}ft ${quote.stateRule.name}`}
-          </div>
-          {clientPhone && <div className="text-xs text-slate-500">{clientPhone}</div>}
-        </div>
-        <div className="flex items-center justify-between rounded-lg border border-slate-200 px-4 py-2.5">
-          <div>
-            <div className="text-[10px] font-extrabold tracking-widest text-slate-400">
-              PREPARADA POR
+      <div className="px-7 py-6 print:px-4 print:py-3">
+        {/* Encabezado */}
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-900 pb-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-14 items-center justify-center rounded border border-slate-300 bg-slate-100 text-[10px] font-black tracking-wider text-slate-800">
+              KAPPA
             </div>
-            <div className="text-sm font-black text-slate-900">Tony Sanchez</div>
+            <div>
+              <p className="text-[10px] font-extrabold tracking-[0.2em] text-red-600">
+                TRAILERS PREMIUM · DESDE 2018
+              </p>
+              <h1 className="text-2xl font-black tracking-tight text-slate-950">
+                KAPPA FOOD TRAILERS<span className="text-red-600">.</span>
+              </h1>
+              <p className="text-[11px] text-slate-500">
+                South Houston, TX · Stanton, CA · 830 244 8110 · kappafoodtrailers.com
+              </p>
+            </div>
           </div>
-          <div className="text-right text-xs text-slate-500">
-            <div>830 244 8110</div>
-            <div>{quote.stateRule.name}</div>
+
+          <div className="text-right">
+            <span className="inline-block rounded bg-slate-950 px-3 py-1 text-[10px] font-black tracking-[0.18em] text-white">
+              COTIZACIÓN
+            </span>
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              Emitida <strong className="text-slate-800">{fmtDate(today)}</strong> · Válida hasta{" "}
+              <strong className="text-slate-800">{fmtDate(validUntil)}</strong>
+            </p>
           </div>
         </div>
-      </div>
 
-      {/* Cuerpo 2 columnas */}
-      <div className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-        {/* Columna izquierda */}
-        <div>
-          <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
-            <h3 className="text-xs font-black tracking-wide text-slate-900">
-              <span className="mr-1.5 text-red-600">01</span>Conceptos
-            </h3>
-            <span className="text-[11px] text-slate-400">{lineItems.length} líneas</span>
+        {/* Preparada para / por */}
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 print:grid-cols-2">
+          <div className="rounded-lg border-l-4 border-red-600 border-y border-r border-slate-200 bg-white px-4 py-2.5">
+            <p className="text-[9px] font-extrabold tracking-[0.18em] text-slate-400">
+              PREPARADA PARA
+            </p>
+            <p className="mt-0.5 text-sm font-black text-slate-950">
+              {clientName.trim() || "Cliente"}
+            </p>
+            {clientPhone.trim() && (
+              <p className="text-[11px] text-slate-500">{clientPhone.trim()}</p>
+            )}
           </div>
 
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-900 text-[10px] font-extrabold uppercase tracking-wider text-white">
-                <th className="px-2.5 py-2 text-left">Cant</th>
-                <th className="px-2.5 py-2 text-left">Descripción</th>
-                <th className="px-2.5 py-2 text-right">Unit</th>
-                <th className="px-2.5 py-2 text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lineItems.map((line, idx) => (
-                <tr key={idx} className="border-b border-slate-200">
-                  <td className="px-2.5 py-2 font-bold text-slate-700">{line.qty}</td>
-                  <td className="px-2.5 py-2 font-medium text-slate-900">{line.name}</td>
-                  <td className="px-2.5 py-2 text-right text-slate-600">
-                    {formatMoneyUsd(line.unitUsd)}
-                  </td>
-                  <td className="px-2.5 py-2 text-right font-extrabold text-slate-950">
-                    {formatMoneyUsd(line.qty * line.unitUsd)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className="mt-6">
-            <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
-              <h3 className="text-xs font-black tracking-wide text-slate-900">
-                <span className="mr-1.5 text-red-600">02</span>Equipo Incluido
-              </h3>
-              <span className="text-[11px] text-slate-400">Estándar en cada construcción</span>
+          <div className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 flex items-center justify-between">
+            <div>
+              <p className="text-[9px] font-extrabold tracking-[0.18em] text-slate-400">
+                PREPARADA POR
+              </p>
+              <p className="mt-0.5 text-sm font-black text-slate-950">Tony Sanchez</p>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {INCLUDED_COLS.map((col, cIdx) => (
-                <div key={cIdx} className="rounded-lg border border-slate-200 p-3">
-                  <ul className="space-y-1.5 text-[11px] leading-snug text-slate-700">
+            <div className="text-right text-[11px] text-slate-500">
+              <div>830 244 8110</div>
+              <div>{quote.stateRule.name}</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Cuerpo principal en 2 columnas */}
+        <div id="quote-pdf-grid" className="mt-5 grid grid-cols-1 gap-6 lg:grid-cols-[1.28fr_0.92fr]">
+          {/* Columna izquierda: 01 Conceptos + 02 Equipo Incluido */}
+          <div className="space-y-5">
+            <section>
+              <div className="mb-2 flex items-baseline justify-between">
+                <h2 className="text-xs font-black text-slate-950">
+                  <span className="mr-1.5 text-red-600">01</span>Conceptos
+                </h2>
+                <span className="text-[10px] text-slate-400">{lineItems.length} líneas</span>
+              </div>
+
+              <div className="overflow-hidden rounded-lg border border-slate-200">
+                <table className="w-full border-collapse text-left text-[11px]">
+                  <thead>
+                    <tr className="bg-slate-950 text-[9.5px] font-extrabold uppercase tracking-wider text-white">
+                      <th className="px-2.5 py-2 w-12">CANT</th>
+                      <th className="px-2.5 py-2">DESCRIPCIÓN</th>
+                      <th className="px-2.5 py-2 text-right w-24">UNIT</th>
+                      <th className="px-2.5 py-2 text-right w-24">TOTAL</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {lineItems.map((line, idx) => (
+                      <tr key={`${line.name}-${idx}`} className={idx === 0 ? "bg-amber-50/70" : "bg-white"}>
+                        <td className="px-2.5 py-2 font-black text-slate-900">{line.qty}</td>
+                        <td className="px-2.5 py-2">
+                          <div className="font-bold text-slate-900">{line.name}</div>
+                          {idx === 0 && (
+                            <div className="text-[10px] text-slate-500">
+                              Traila cerrada Kappa lista para cocina
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-2.5 py-2 text-right text-slate-700">
+                          {formatMoneyUsd(line.unitUsd)}
+                        </td>
+                        <td className="px-2.5 py-2 text-right font-black text-slate-950">
+                          {formatMoneyUsd(line.unitUsd * line.qty)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section>
+              <div className="mb-2 flex items-baseline justify-between">
+                <h2 className="text-xs font-black text-slate-950">
+                  <span className="mr-1.5 text-red-600">02</span>Equipo Incluido
+                </h2>
+                <span className="text-[10px] text-slate-400">Estándar en cada construcción</span>
+              </div>
+
+              <div id="quote-included-grid" className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                {INCLUDED_COLS.map((col, cIdx) => (
+                  <ul
+                    key={cIdx}
+                    className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 text-[10px] leading-snug text-slate-700"
+                  >
                     {col.map((txt) => (
                       <li key={txt} className="flex items-start gap-1.5">
-                        <span className="mt-0.5 font-black text-red-600">✓</span>
+                        <span className="mt-0.5 font-bold text-red-600">✓</span>
                         <span>{txt}</span>
                       </li>
                     ))}
                   </ul>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Columna derecha */}
-        <div className="space-y-5">
-          <div>
-            <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
-              <h3 className="text-xs font-black tracking-wide text-slate-900">
-                <span className="mr-1.5 text-red-600">03</span>Plano 2D
-              </h3>
-              <span className="text-[11px] text-slate-400">
-                8.5 × {lengthFt}' · 1 cuadro = 1 ft
-              </span>
-            </div>
-            <div className="flex items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-              {plan2DSnapshot}
-            </div>
+                ))}
+              </div>
+            </section>
           </div>
 
-          {/* 04 FORMA DE PAGO */}
-          <div>
-            <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
-              <h3 className="text-xs font-black tracking-wide text-slate-900">
-                <span className="mr-1.5 text-red-600">04</span>Forma de Pago
-              </h3>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3">
-              {paymentMode === "rent2own" && r2oRow ? (
-                <>
-                  <div className="text-sm font-black text-slate-950">
-                    Rent2Own · 104 / 156 / 208 weeks
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500">
-                    Monto fijo financiado por Rent2Own; el resto se paga como enganche.
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-sm font-black text-slate-950">Contado (Pago Total)</div>
-                  <div className="mt-0.5 text-[11px] text-slate-500">
-                    Liquidación directa de fábrica.
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* 05 RESUMEN */}
-          <div>
-            <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
-              <h3 className="text-xs font-black tracking-wide text-slate-900">
-                <span className="mr-1.5 text-red-600">05</span>Resumen
-              </h3>
-            </div>
-
-            <div className="overflow-hidden rounded-lg border border-slate-200">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2 text-xs">
-                <span className="text-slate-600">Subtotal de Equipo</span>
-                <span className="font-extrabold text-slate-900">
-                  {formatWholeUsd(quote.totalCash)}
+          {/* Columna derecha: 03 Plano 2D + 04 Forma de Pago + 05 Resumen + 06 Por qué Kappa */}
+          <div className="space-y-4">
+            <section>
+              <div className="mb-1.5 flex items-baseline justify-between">
+                <h2 className="text-xs font-black text-slate-950">
+                  <span className="mr-1.5 text-red-600">03</span>Plano 2D
+                </h2>
+                <span className="text-[10px] text-slate-400">
+                  8.5 × {lengthFt}' · 1 cuadro = 1 ft
                 </span>
               </div>
-              <div className="flex items-center justify-between px-4 py-2 text-xs">
-                <span className="text-slate-600">Impuestos</span>
-                <span className="font-bold text-slate-900">Se cotizan aparte</span>
+              <div className="flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2">
+                {plan2DSnapshot}
               </div>
+            </section>
 
-              <div className="flex items-center justify-between border-t-2 border-red-600 bg-slate-950 px-4 py-3 text-white">
-                <div>
-                  <div className="text-[9px] font-extrabold uppercase tracking-widest text-slate-400">
-                    PRECIO TOTAL CONTADO
-                  </div>
-                  <div className="text-2xl font-black tracking-tight">
-                    {formatWholeUsd(quote.totalCash)}
-                  </div>
+            <section>
+              <h2 className="mb-1.5 text-xs font-black text-slate-950">
+                <span className="mr-1.5 text-red-600">04</span>Forma de Pago
+              </h2>
+              <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+                <div className="text-xs font-black text-slate-950">
+                  {paymentMode === "rent2own" ? "Rent2Own Financing" : "Cash Purchase"}
                 </div>
-                {paymentMode === "rent2own" && r2oRow && (
-                  <div className="space-y-0.5 text-right text-xs">
-                    <div>
-                      <span className="text-slate-400">Enganche </span>
-                      <strong className="font-black text-white">
-                        {formatWholeUsd(effectiveDownPayment)}
-                      </strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">Financiado </span>
-                      <strong className="font-black text-white">
-                        {formatWholeUsd(effectiveFinanced)}
-                      </strong>
-                    </div>
-                  </div>
-                )}
+                <div className="text-[10px] text-slate-500">
+                  {paymentMode === "rent2own"
+                    ? `Enganche ${formatMoneyUsd(quote.downPaymentUsd)} · Sujeto a aprobación`
+                    : "Pago completo a la entrega."}
+                </div>
               </div>
+            </section>
 
-              {paymentMode === "rent2own" && r2oRow && (
-                <div className="border-t border-slate-200 bg-slate-50/70 px-4 py-3">
-                  <div className="text-[11px] font-extrabold text-slate-900">
-                    Rent2Own · Opciones de Pago Semanal
-                  </div>
-                  <div className="mt-0.5 text-[10px] text-slate-500">
-                    Monto Aprobado:{" "}
-                    <strong className="text-slate-800">
-                      {formatWholeUsd(r2oRow.approvedAmount)}
-                    </strong>
-                  </div>
-
-                  <div className="mt-2.5 grid grid-cols-3 gap-2">
-                    {(
-                      [
-                        { weeks: 104 as const, amount: r2oRow.wk104, label: "104 WK · 2 YR" },
-                        { weeks: 156 as const, amount: r2oRow.wk156, label: "156 WK · 3 YR" },
-                        { weeks: 208 as const, amount: r2oRow.wk208, label: "208 WK · 4 YR" },
-                      ] as const
-                    ).map((opt) => {
-                      const isSelected = termWeeks === opt.weeks;
-                      return (
-                        <button
-                          key={opt.weeks}
-                          type="button"
-                          onClick={() => onTermWeeksChange?.(opt.weeks)}
-                          className={`rounded-lg border px-2 py-2 text-center transition ${
-                            isSelected
-                              ? "border-red-600 bg-red-50/70 ring-1 ring-red-600"
-                              : "border-slate-200 bg-white hover:border-slate-300"
-                          }`}
-                        >
-                          <div className="text-base font-black text-red-600">${opt.amount}</div>
-                          <div className="mt-0.5 text-[9px] font-bold tracking-wider text-slate-500">
-                            {opt.label}
-                          </div>
-                        </button>
-                      );
-                    })}
+            <section>
+              <h2 className="mb-1.5 text-xs font-black text-slate-950">
+                <span className="mr-1.5 text-red-600">05</span>Resumen
+              </h2>
+              <div className="overflow-hidden rounded-lg border border-slate-200">
+                <div className="flex items-center justify-between border-b border-slate-200 bg-white px-3.5 py-2 text-[11px]">
+                  <span className="text-slate-500">Subtotal de Equipo</span>
+                  <span className="font-bold text-slate-900">{formatMoneyUsd(subtotalUsd)}</span>
+                </div>
+                <div className="flex items-center justify-between bg-white px-3.5 py-2 text-[11px]">
+                  <span className="text-slate-500">Impuestos</span>
+                  <span className="font-bold text-slate-700">Se cotizan aparte</span>
+                </div>
+                <div className="flex items-center justify-between bg-slate-950 px-3.5 py-3 text-white">
+                  <div>
+                    <div className="text-[9px] font-extrabold tracking-[0.18em] text-slate-400">
+                      PRECIO TOTAL CONTADO
+                    </div>
+                    <div className="text-xl font-black">{formatMoneyUsd(quote.totalCash)}</div>
                   </div>
                 </div>
-              )}
-            </div>
-          </div>
+              </div>
+            </section>
 
-          {/* 06 POR QUÉ KAPPA */}
-          <div>
-            <div className="mb-2 flex items-baseline justify-between border-b border-slate-900 pb-1">
-              <h3 className="text-xs font-black tracking-wide text-slate-900">
-                <span className="mr-1.5 text-red-600">06</span>Por qué Kappa
-              </h3>
-              <span className="text-[11px] text-slate-400">Diseñado para el servicio</span>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {WHY_KAPPA.map((box) => (
-                <div key={box.title} className="rounded-lg border border-slate-200 p-2.5">
-                  <div className="text-xs font-black text-slate-900">{box.title}</div>
-                  <div className="mt-0.5 text-[10px] leading-snug text-slate-500">{box.desc}</div>
+            <section>
+              <div className="mb-1.5 flex items-baseline justify-between">
+                <h2 className="text-xs font-black text-slate-950">
+                  <span className="mr-1.5 text-red-600">06</span>Por qué Kappa
+                </h2>
+                <span className="text-[10px] text-slate-400">Diseñado para el servicio</span>
+              </div>
+              <div id="quote-why-grid" className="grid grid-cols-2 gap-2 text-[10px]">
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                  <div className="font-black text-slate-950">Materiales Premium</div>
+                  <div className="text-slate-500">Lámina de aluminio, interior inoxidable, calidad comercial.</div>
                 </div>
-              ))}
-            </div>
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                  <div className="font-black text-slate-950">Listo para Salubridad</div>
+                  <div className="text-slate-500">Cumple con los estándares de salubridad de EE.UU.</div>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                  <div className="font-black text-slate-950">Flujo Optimizado</div>
+                  <div className="text-slate-500">Equipo colocado para servicio rápido y ergonómico.</div>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                  <div className="font-black text-slate-950">Probado en Fábrica</div>
+                  <div className="text-slate-500">Cada traila pasa control de calidad antes de entrega.</div>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
-      </div>
 
-      {/* Pie */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t-2 border-red-600 pt-3 text-[11px]">
-        <div>
-          <strong className="text-red-600">GARANTÍA:</strong> 1 año en estructura y mano de obra.
-        </div>
-        <div className="text-slate-500">
-          <strong className="text-slate-800">ENTREGA:</strong> 4–6 semanas desde confirmación · Envíos a todo EE. UU.
-        </div>
+        {/* Pie */}
+        <footer className="mt-5 border-t border-slate-200 pt-3 text-[10px] text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <strong className="tracking-wider text-red-600">GARANTÍA:</strong> 1 año en estructura y mano de obra · Cada traila pasa control de calidad antes de entrega.
+            </div>
+            <div>
+              <strong className="tracking-wider text-red-600">ENTREGA:</strong> 4–6 semanas desde confirmación · Envíos a todo el país.
+            </div>
+          </div>
+          <p className="mt-1.5 text-center text-[9.5px] text-slate-400">
+            Precios en USD. Sujeto a confirmación final por Kappa Food Trailers Inc. · Cotización válida 15 días desde su emisión.
+          </p>
+        </footer>
       </div>
     </div>
   );
