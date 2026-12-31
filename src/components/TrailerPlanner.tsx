@@ -1173,7 +1173,7 @@ export function TrailerPlanner() {
 
   function handleShareWhatsApp() {
     const lines = [
-      `Hola ${clientName || ""}! Te comparto tu cotización de *Kappa Food Trailers*:`,
+      `Hola ${clientName.trim() || ""}! Te comparto tu cotización de *Kappa Food Trailers*:`,
       `• Traila: 8.5 x ${length} ft (${trailerType === "snow_cone" ? "Snowcone" : "Estándar"})`,
       `• Estado: ${quote.stateRule.name}`,
       `• Total Contado: ${formatMoneyUsd(quote.totalCash)} USD`,
@@ -1183,9 +1183,24 @@ export function TrailerPlanner() {
       share3DUrl ? `• Vista 3D interactiva: ${share3DUrl}` : "",
       "Asesor: Tony Sanchez · Kappa Food Trailers",
     ].filter(Boolean);
-    const phone = clientPhone.replace(/\D/g, "");
-    const url = `https://wa.me/${phone}?text=${encodeURIComponent(lines.join("\n"))}`;
-    window.open(url, "_blank");
+
+    const text = encodeURIComponent(lines.join("\n"));
+    const digits = clientPhone.replace(/\D/g, "");
+    const url =
+      digits.length >= 10
+        ? `https://wa.me/${digits}?text=${text}`
+        : `https://api.whatsapp.com/send?text=${text}`;
+
+    const popup = window.open(url, "_blank", "noopener,noreferrer");
+    if (!popup) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
   }
 
   const boardPxW = length * CELL;
