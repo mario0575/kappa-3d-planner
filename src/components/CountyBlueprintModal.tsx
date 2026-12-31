@@ -45,6 +45,8 @@ export function CountyBlueprintModal({
   door: DoorPlacement;
 }) {
   const [sheet, setSheet] = useState<SheetId>("floor");
+  const [freshGal, setFreshGal] = useState<number>(30);
+  const [greyGal, setGreyGal] = useState<number>(40);
   const widthFt = 8.5;
 
   const interiorItems = useMemo(
@@ -63,7 +65,9 @@ export function CountyBlueprintModal({
         .map((it, idx) => ({
           num: idx + 1,
           item: it,
-          spec: SPEC_BY_MODEL[it.modelKey] ?? `${it.placement.toUpperCase()} · ${Math.round(it.w * 12)}"W × ${Math.round(it.h * 12)}"D`,
+          spec:
+            SPEC_BY_MODEL[it.modelKey] ??
+            `${it.placement.toUpperCase()} · ${fmtFeetInches(it.w)} W × ${fmtFeetInches(it.h)} D`,
         })),
     [interiorItems],
   );
@@ -78,7 +82,11 @@ export function CountyBlueprintModal({
       },
       { code: "C", title: "LOAD CENTER / BREAKER PANEL", spec: "120/240V · 50A INLET · CU AWG" },
       { code: "D", title: "WATER HEATER (BOILER)", spec: "6–8 GAL ELECTRIC · 120V" },
-      { code: "E", title: "FRESH & GREY WATER TANKS", spec: "30 GAL FRESH · 40–54 GAL GREY (MDPE)" },
+      {
+        code: "E",
+        title: "FRESH & GREY WATER TANKS",
+        spec: `${freshGal} GAL FRESH · ${greyGal} GAL GREY (MDPE)`,
+      },
       { code: "F", title: "WATER PUMP", spec: "115V AC · 3.0 GPM · 45 PSI" },
     ];
     exteriorItems.forEach((ext, i) => {
@@ -89,7 +97,7 @@ export function CountyBlueprintModal({
       });
     });
     return rows;
-  }, [exteriorItems]);
+  }, [exteriorItems, freshGal, greyGal]);
 
   if (!open || typeof document === "undefined") return null;
 
@@ -151,6 +159,35 @@ export function CountyBlueprintModal({
             </button>
           ))}
         </div>
+
+        {/* Selector de tanques según condado */}
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <label className="flex items-center gap-1.5">
+            <span className="text-zinc-400">Limpia (gal):</span>
+            <select
+              value={freshGal}
+              onChange={(e) => setFreshGal(Number(e.target.value))}
+              className="rounded border border-zinc-700 bg-zinc-800 px-2 py-1 font-bold text-white"
+            >
+              {[25, 30, 35, 40, 45, 50, 60].map((g) => (
+                <option key={g} value={g}>{g} GAL</option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5">
+            <span className="text-zinc-400">Gris (gal):</span>
+            <select
+              value={greyGal}
+              onChange={(e) => setGreyGal(Number(e.target.value))}
+              className="rounded border border-zinc-700 bg-zinc-800 px-2 py-1 font-bold text-white"
+            >
+              {[30, 40, 45, 50, 54, 60, 70, 75].map((g) => (
+                <option key={g} value={g}>{g} GAL</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -179,7 +216,7 @@ export function CountyBlueprintModal({
               FOOD TRAILER UNIT — PLAN CHECK
             </div>
             <div className="text-[11px] font-bold">
-              FLOOR PLAN · SCALE 1:1 (REF) · UNITS: INCHES
+              FLOOR PLAN · SCALE 1:1 (REF) · UNITS: FT-IN
             </div>
           </div>
 
@@ -219,7 +256,7 @@ export function CountyBlueprintModal({
               );
             })}
 
-            {/* Cota lateral izquierda (8'-6" / 8'-0" ref) */}
+            {/* Cota lateral izquierda */}
             <line x1={48} y1={padT} x2={48} y2={padT + boxH} stroke="#16a34a" strokeWidth={1.6} />
             <line x1={38} y1={padT} x2={padL} y2={padT} stroke="#dc2626" strokeWidth={1} />
             <line x1={38} y1={padT + boxH} x2={padL} y2={padT + boxH} stroke="#dc2626" strokeWidth={1} />
@@ -299,7 +336,7 @@ export function CountyBlueprintModal({
                     {item.name.split("(")[0].trim().slice(0, 18)}
                   </text>
                   <text x={x + w / 2} y={y + h - 5} textAnchor="middle" fontSize={7.5} fill="#475569">
-                    {Math.round(item.w * 12)}"×{Math.round(item.h * 12)}"
+                    {fmtFeetInches(item.w)} × {fmtFeetInches(item.h)}
                   </text>
                 </g>
               );
@@ -381,6 +418,14 @@ export function CountyBlueprintModal({
                 </text>
               </g>
             ))}
+
+            {/* Cuadro resumen de tanques en plano */}
+            <g transform={`translate(${padL + boxW + tongueW + 14}, ${padT + boxH - 48})`}>
+              <rect width={132} height={44} fill="#f8fafc" stroke="#0f172a" strokeWidth={1.3} />
+              <text x={8} y={15} fontSize={8} fontWeight="bold">WATER TANKS (E)</text>
+              <text x={8} y={28} fontSize={7.5} fill="#0369a1">FRESH: {freshGal} GAL</text>
+              <text x={8} y={39} fontSize={7.5} fill="#475569">GREY: {greyGal} GAL</text>
+            </g>
           </svg>
 
           {/* Tablas inferiores + Cajetín estilo Kappa */}
@@ -443,8 +488,8 @@ export function CountyBlueprintModal({
               </div>
               <div className="grid grid-cols-2 divide-x divide-y divide-slate-900 text-[8px]">
                 <div className="px-2 py-1">FAB BASE AWS D1.1</div>
-                <div className="px-2 py-1">EQUIPMENT: {widthFt}' × {lengthFt}'</div>
-                <div className="px-2 py-1">DWG: UNITS INCHES</div>
+                <div className="px-2 py-1">EQUIPMENT: {fmtFeetInches(widthFt)} × {fmtFeetInches(lengthFt)}</div>
+                <div className="px-2 py-1">DWG: UNITS FT-IN</div>
                 <div className="px-2 py-1">{activeMeta.dwg} · REV 00</div>
                 <div className="px-2 py-1 font-bold">SHEET {activeMeta.no}</div>
                 <div className="px-2 py-1">DATE: {today}</div>
