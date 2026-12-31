@@ -310,7 +310,7 @@ export function ProductionPlanModal({
       <style media="print">{`
         @page {
           size: letter portrait;
-          margin: 4mm;
+          margin: 5mm;
         }
         @media print {
           html, body, #root {
@@ -350,14 +350,14 @@ export function ProductionPlanModal({
             max-width: none !important;
             border: 1.5px solid #0f172a !important;
             box-shadow: none !important;
-            padding: 6px 8px !important;
+            padding: 8px 10px !important;
             margin: 0 !important;
-            zoom: 0.68;
+            zoom: 0.72;
             break-inside: avoid !important;
             page-break-inside: avoid !important;
           }
           #production-plan-print-sheet svg {
-            max-height: 330px !important;
+            max-height: 350px !important;
             width: 100% !important;
           }
         }
@@ -644,6 +644,7 @@ export function ProductionPlanModal({
                   strokeDasharray="4 3"
                 />
 
+                {/* Cuadrícula horizontal de 1 ft + etiquetas superiores */}
                 {Array.from({ length: lengthFt + 1 }, (_, i) => (
                   <g key={`gx-${i}`}>
                     <line
@@ -651,8 +652,8 @@ export function ProductionPlanModal({
                       y1={padTop}
                       x2={padLeft + i * scaleX}
                       y2={padTop + boxH}
-                      stroke="#e2e8f0"
-                      strokeWidth={0.65}
+                      stroke={i % 2 === 0 ? "#cbd5e1" : "#e2e8f0"}
+                      strokeWidth={i % 2 === 0 ? 0.9 : 0.65}
                     />
                     {i < lengthFt && (
                       <text
@@ -660,13 +661,42 @@ export function ProductionPlanModal({
                         y={padTop - 4}
                         textAnchor="middle"
                         fontSize={7.5}
-                        fill="#64748b"
+                        fill="#475569"
+                        fontWeight="bold"
                       >
                         {i + 1}
                       </text>
                     )}
                   </g>
                 ))}
+
+                {/* Cuadrícula vertical de 1 ft (0..8 + 8.5 ft) + etiquetas izquierdas */}
+                {Array.from({ length: Math.ceil(widthFt) + 1 }, (_, j) => {
+                  const yPos = Math.min(padTop + boxH, padTop + j * scaleY);
+                  return (
+                    <g key={`gy-${j}`}>
+                      <line
+                        x1={padLeft}
+                        y1={yPos}
+                        x2={padLeft + boxW}
+                        y2={yPos}
+                        stroke={j % 2 === 0 ? "#cbd5e1" : "#e2e8f0"}
+                        strokeWidth={j % 2 === 0 ? 0.9 : 0.65}
+                      />
+                      {j < Math.floor(widthFt) && (
+                        <text
+                          x={padLeft - 8}
+                          y={padTop + (j + 0.5) * scaleY + 3}
+                          textAnchor="end"
+                          fontSize={7}
+                          fill="#64748b"
+                        >
+                          {j + 1}'
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
 
                 <text
                   x={padLeft - 46}
@@ -861,6 +891,7 @@ export function ProductionPlanModal({
               <span>◐ CONTACTO REGULAR ({regularCount})</span>
               <span>⬓ ELEVADO (GABINETE / REPISA)</span>
               <span>□ CAMPANA</span>
+              <span>▦ 1 FT = 1 CUADRO</span>
             </div>
 
             <div className="mt-1.5 grid grid-cols-1 gap-2 lg:grid-cols-[1.55fr_1fr]">
