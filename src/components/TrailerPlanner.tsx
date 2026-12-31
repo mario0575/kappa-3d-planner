@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TrailerViewer3D } from "./TrailerViewer3D";
+import { ProductionPlanModal } from "./ProductionPlanModal";
 import {
   CASH_EQUIPMENT_USD,
   PaymentMode,
@@ -456,6 +457,7 @@ export function TrailerPlanner() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [savedQuotes, setSavedQuotes] = useState<SavedQuoteRecord[]>([]);
   const [showSavedModal, setShowSavedModal] = useState<boolean>(false);
+  const [showProductionPlan, setShowProductionPlan] = useState<boolean>(false);
   const [isSavingQuote, setIsSavingQuote] = useState<boolean>(false);
   const [savedQuoteOk, setSavedQuoteOk] = useState<boolean>(false);
 
@@ -1976,6 +1978,17 @@ export function TrailerPlanner() {
             lang={lang}
             theme={theme}
           />
+          {step === 5 && (
+            <div className="border-t border-zinc-800 bg-[#0f1013] px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setShowProductionPlan(true)}
+                className="w-full rounded-lg border border-zinc-600 bg-zinc-800 px-4 py-2 text-xs font-extrabold text-white hover:bg-zinc-700"
+              >
+                Plano producción
+              </button>
+            </div>
+          )}
         </aside>
       </div>
 
@@ -2088,6 +2101,22 @@ export function TrailerPlanner() {
         equipmentCounts={equipmentCounts}
         hasGasEquipment={hasGasEquipment}
         quote={quote}
+      />
+
+      <ProductionPlanModal
+        open={showProductionPlan}
+        onClose={() => setShowProductionPlan(false)}
+        clientName={clientName}
+        stateCode={stateCode}
+        stateName={quote.stateRule.name}
+        lengthFt={length}
+        trailerKind={trailerType}
+        paymentMode={paymentMode}
+        totalCash={quote.totalCash}
+        items={items}
+        windows={windows}
+        door={door}
+        emergencyWindow={emergencyWindow}
       />
     </div>
   );
