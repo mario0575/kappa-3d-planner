@@ -999,6 +999,57 @@ export function TrailerPlanner() {
     setItems((prev) => [...prev.filter((i) => i.id !== "default-sink"), createSinkItem(length, inches)]);
   }
 
+  function handleAddExtraWindow() {
+    const winW = Math.min(3.5, Math.max(2.0, length * 0.25));
+    const sorted = [...windows]
+      .map(normalizeWindow)
+      .sort((a, b) => a.offsetFt - b.offsetFt);
+
+    let bestOffset = 0.5;
+    let cursor = 0.5;
+    let found = false;
+
+    for (const w of sorted) {
+      if (w.offsetFt - cursor >= winW + 0.5) {
+        bestOffset = cursor;
+        found = true;
+        break;
+      }
+      cursor = Math.max(cursor, w.offsetFt + w.widthFt + 0.5);
+    }
+
+    if (!found && length - cursor >= winW + 0.5) {
+      bestOffset = cursor;
+      found = true;
+    }
+
+    if (!found) {
+      bestOffset = clamp(Number((length - winW - 0.5).toFixed(2)), 0.5, Math.max(0.5, length - winW));
+    }
+
+    const id = `win-${Date.now()}`;
+    const nextWin: WindowPlacement = {
+      id,
+      offsetFt: Number(snap(bestOffset, 0.5).toFixed(2)),
+      widthFt: Number(snap(winW, 0.5).toFixed(2)),
+      heightFt: DEFAULT_WINDOW_HEIGHT_FT,
+      sillHeightFt: DEFAULT_WINDOW_SILL_FT,
+    };
+
+    setWindows((prev) => [...prev, nextWin]);
+    setSelectedWindowId(id);
+  }
+
+  function handleRemoveWindow(windowId: string) {
+    setWindows((prev) => {
+      if (prev.length <= 1) return prev;
+      const filtered = prev.filter((w) => (w.id ?? "win-default") !== windowId);
+      const nextSelected = filtered[0]?.id ?? "win-1";
+      setSelectedWindowId(nextSelected);
+      return filtered;
+    });
+  }
+
   function addEquipmentByModelKey(modelKey: string) {
     const template = CATALOG.find((c) => c.modelKey === modelKey);
     if (!template) return;
@@ -1792,6 +1843,46 @@ export function TrailerPlanner() {
                   </div>
                 </div>
               )}
+
+              <div className="mx-auto mt-2 flex flex-wrap items-center justify-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1.5 text-[11px] text-zinc-200">
+                <span className="font-mono text-[10px] font-bold text-sky-400">
+                  VENTANAS ({windows.length}):
+                </span>
+                {windows.map((w, idx) => {
+                  const norm = normalizeWindow(w);
+                  const isActive = activeWindow?.id === norm.id;
+                  return (
+                    <button
+                      key={norm.id}
+                      type="button"
+                      onClick={() => setSelectedWindowId(norm.id)}
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold transition ${
+                        isActive
+                          ? "bg-sky-500 text-black"
+                          : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                      }`}
+                    >
+                      #{idx + 1} · {norm.widthFt}ft
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={handleAddExtraWindow}
+                  className="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-black text-black hover:bg-amber-400"
+                >
+                  + Ventana extra
+                </button>
+                {windows.length > 1 && activeWindow && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveWindow(activeWindow.id)}
+                    className="rounded-full border border-red-500/70 bg-red-600/20 px-2.5 py-0.5 text-[10px] font-bold text-red-300 hover:bg-red-600 hover:text-white"
+                  >
+                    Quitar #{windows.findIndex((w) => (w.id ?? "win-default") === activeWindow.id) + 1}
+                  </button>
+                )}
+              </div>
 
               {selected && (
                 <div className="mx-auto mt-2 flex items-center gap-3 rounded-full border border-zinc-700 bg-zinc-900/95 px-4 py-1.5 text-xs text-white shadow-lg">
