@@ -720,9 +720,9 @@ export function ProductionPlanModal({
                     />
                     <text
                       x={padLeft + ((hoodSpec.startX + hoodSpec.endX) / 2) * scaleX}
-                      y={padTop + 11}
+                      y={padTop + 10}
                       textAnchor="middle"
-                      fontSize={7.5}
+                      fontSize={7.2}
                       fontWeight="bold"
                       fill="#b45309"
                     >
@@ -743,10 +743,10 @@ export function ProductionPlanModal({
 
                 {interiorItems.map((it, idx) => {
                   const isMinisplit = it.type === "minisplit";
-                  const x = isMinisplit ? padLeft + boxW - 26 : padLeft + it.x * scaleX;
-                  const y = isMinisplit ? padTop + 10 : padTop + it.y * scaleY;
-                  const w = isMinisplit ? 22 : Math.max(18, it.w * scaleX);
-                  const h = isMinisplit ? 46 : Math.max(18, it.h * scaleY);
+                  const x = padLeft + it.x * scaleX;
+                  const y = padTop + it.y * scaleY;
+                  const w = Math.max(18, it.w * scaleX);
+                  const h = Math.max(18, it.h * scaleY);
                   const shortLabel = isMinisplit
                     ? "AC"
                     : it.name.split("(")[0].trim().slice(0, 16);
@@ -777,7 +777,7 @@ export function ProductionPlanModal({
                       {isMinisplit ? (
                         <text
                           x={x + w / 2}
-                          y={y + h / 2 + 12}
+                          y={y + h / 2 + 3}
                           textAnchor="middle"
                           fontSize={7}
                           fill="#0369a1"
