@@ -310,7 +310,7 @@ export function ProductionPlanModal({
       <style media="print">{`
         @page {
           size: letter portrait;
-          margin: 5mm;
+          margin: 4mm;
         }
         @media print {
           html, body, #root {
@@ -350,14 +350,14 @@ export function ProductionPlanModal({
             max-width: none !important;
             border: 1.5px solid #0f172a !important;
             box-shadow: none !important;
-            padding: 8px 10px !important;
+            padding: 6px 8px !important;
             margin: 0 !important;
-            zoom: 0.72;
+            zoom: 0.68;
             break-inside: avoid !important;
             page-break-inside: avoid !important;
           }
           #production-plan-print-sheet svg {
-            max-height: 350px !important;
+            max-height: 330px !important;
             width: 100% !important;
           }
         }
