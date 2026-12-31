@@ -1882,7 +1882,7 @@ export function TrailerPlanner() {
                         </svg>
 
                         {items
-                          .filter((i) => i.placement === "exterior")
+                          .filter((i) => i.placement === "exterior" && i.type !== "sign_basic")
                           .map((item) => {
                             const isLp = item.type === "lp_tank";
                             const isGen = item.type === "gen_12kw";
