@@ -276,7 +276,7 @@ export function ProductionPlanModal({
       <style media="print">{`
         @page {
           size: letter portrait;
-          margin: 6mm;
+          margin: 5mm;
         }
         @media print {
           html, body, #root {
@@ -318,12 +318,19 @@ export function ProductionPlanModal({
             box-shadow: none !important;
             padding: 0 !important;
             margin: 0 !important;
+            zoom: 0.76;
             break-inside: avoid !important;
             page-break-inside: avoid !important;
           }
           #production-plan-print-sheet svg {
-            max-height: 430px !important;
+            max-height: 360px !important;
             width: 100% !important;
+          }
+          #production-plan-print-sheet table th,
+          #production-plan-print-sheet table td {
+            padding: 2px 6px !important;
+            font-size: 9px !important;
+            line-height: 1.15 !important;
           }
         }
       `}</style>
@@ -530,14 +537,14 @@ export function ProductionPlanModal({
             </div>
 
             {warnings.length > 0 && (
-              <div className="mt-2.5 space-y-1 border border-zinc-800 bg-zinc-50 px-3 py-2 font-mono text-[10px]">
+              <div className="mt-2 space-y-1 border border-zinc-800 bg-zinc-50 px-3 py-1.5 font-mono text-[10px]">
                 {warnings.map((w, idx) => (
                   <div key={idx}>▲ ATENCIÓN: {w}</div>
                 ))}
               </div>
             )}
 
-            <div className="mt-3 overflow-x-auto">
+            <div className="mt-2.5 overflow-x-auto">
               <svg
                 ref={svgRef}
                 onClick={handlePlanClick}
@@ -782,7 +789,7 @@ export function ProductionPlanModal({
               </svg>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-zinc-300 pt-2 font-mono text-[10px]">
+            <div className="mt-2 flex flex-wrap items-center gap-4 border-t border-zinc-300 pt-1.5 font-mono text-[10px]">
               <span>● CONTACTO GFCI ({gfciCount})</span>
               <span>● CONTACTO REGULAR ({regularCount})</span>
               <span>INT: {interiorOutletCount} · EXT: {exteriorOutletCount} · SINK: {sinkOutletCount}</span>
@@ -791,7 +798,7 @@ export function ProductionPlanModal({
               <span>PAGO: {paymentMode === "rent2own" ? "RENT2OWN" : "CONTADO"}</span>
             </div>
 
-            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-[1.4fr_1fr]">
+            <div className="mt-2 grid grid-cols-1 gap-2.5 md:grid-cols-[1.4fr_1fr]">
               <div className="border border-zinc-400">
                 <table className="w-full border-collapse font-mono text-[10px]">
                   <thead>
@@ -815,7 +822,7 @@ export function ProductionPlanModal({
                     ))}
                   </tbody>
                 </table>
-                <div className="p-2 font-mono text-[9.5px] text-zinc-700">
+                <div className="p-1.5 font-mono text-[9.5px] text-zinc-700">
                   <div>
                     CONTACTOS:{" "}
                     {outlets.length
@@ -838,7 +845,7 @@ export function ProductionPlanModal({
               </div>
 
               <div className="border border-zinc-400 font-mono text-[10px]">
-                <div className="border-b border-zinc-400 bg-zinc-900 px-2.5 py-1.5 font-black text-white">
+                <div className="border-b border-zinc-400 bg-zinc-900 px-2.5 py-1 font-black text-white">
                   KAPPA FOOD TRAILERS
                 </div>
                 <div className="divide-y divide-zinc-200">
