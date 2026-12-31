@@ -87,18 +87,22 @@ export function ProductionPlanModal({
     [interiorItems],
   );
 
+  const hoodFt = useMemo(() => {
+    if (!hotItems.length) return 0;
+    const minX = Math.min(...hotItems.map((i) => i.x));
+    const maxX = Math.max(...hotItems.map((i) => i.x + i.w));
+    return Math.max(4, Math.ceil((maxX - minX + 1) * 2) / 2);
+  }, [hotItems]);
+
   const hoodSpec = useMemo(() => {
-    if (!hotItems.length) return null;
+    if (!hotItems.length || hoodFt <= 0) return null;
     const minX = Math.min(...hotItems.map((i) => i.x));
     const maxX = Math.max(...hotItems.map((i) => i.x + i.w));
     const startX = Math.max(0, Number((minX - 0.5).toFixed(2)));
-    const endX = Math.min(lengthFt, Number((maxX + 0.5).toFixed(2)));
-    const ft = Math.max(4, Math.ceil((endX - startX) * 2) / 2);
+    const endX = Math.min(lengthFt, Number(Math.max(startX + hoodFt, maxX + 0.5).toFixed(2)));
     const depthFt = Math.min(3.2, Math.max(2.2, ...hotItems.map((i) => i.h + 0.4)));
-    return { startX, endX, ft, depthFt };
-  }, [hotItems, lengthFt]);
-
-  const hoodFt = hoodSpec?.ft ?? 0;
+    return { startX, endX, ft: hoodFt, depthFt };
+  }, [hotItems, hoodFt, lengthFt]);
 
   const warnings = useMemo(() => {
     const list: string[] = [];
@@ -650,7 +654,6 @@ export function ProductionPlanModal({
                   strokeDasharray="4 3"
                 />
 
-                {/* Cuadrícula horizontal de 1 ft + etiquetas superiores */}
                 {Array.from({ length: lengthFt + 1 }, (_, i) => (
                   <g key={`gx-${i}`}>
                     <line
@@ -676,7 +679,6 @@ export function ProductionPlanModal({
                   </g>
                 ))}
 
-                {/* Cuadrícula vertical de 1 ft + etiquetas izquierdas */}
                 {Array.from({ length: Math.ceil(widthFt) + 1 }, (_, j) => {
                   const yPos = Math.min(padTop + boxH, padTop + j * scaleY);
                   return (
@@ -704,7 +706,6 @@ export function ProductionPlanModal({
                   );
                 })}
 
-                {/* Proyección de la campana sobre la zona caliente */}
                 {hoodSpec && (
                   <g className="pointer-events-none">
                     <rect
@@ -757,9 +758,10 @@ export function ProductionPlanModal({
                         y={y}
                         width={w}
                         height={h}
-                        fill={isMinisplit ? "#e0f2fe" : "#f8fafc"}
+                        fill={isMinisplit ? "rgba(224, 242, 254, 0.65)" : "#f8fafc"}
                         stroke={isMinisplit ? "#0284c7" : "#0f172a"}
                         strokeWidth={1.3}
+                        strokeDasharray={isMinisplit ? "4 3" : undefined}
                       />
                       <circle cx={x + 10} cy={y + 10} r={7.5} fill="#0f172a" />
                       <text
