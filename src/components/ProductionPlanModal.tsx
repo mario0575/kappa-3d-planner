@@ -7,10 +7,14 @@ import type {
 } from "./TrailerPlanner";
 import { formatMoneyUsd } from "../lib/kappa-quote";
 
+type OutletZone = "interior" | "exterior" | "sink";
+type OutletEdge = "top" | "bottom" | "left" | "right";
+
 interface OutletMark {
   id: string;
   kind: "GFCI" | "Regular";
-  edge: "top" | "bottom" | "left";
+  zone: OutletZone;
+  edge: OutletEdge;
   offsetFt: number;
 }
 
@@ -45,6 +49,7 @@ export function ProductionPlanModal({
 }) {
   const [lang, setLang] = useState<"es" | "en">("es");
   const [outletMode, setOutletMode] = useState<"GFCI" | "Regular">("GFCI");
+  const [outletZone, setOutletZone] = useState<OutletZone>("interior");
   const [axles, setAxles] = useState<1 | 2 | 3>(lengthFt >= 24 ? 3 : 2);
   const [notes, setNotes] = useState<string>("");
   const [savedNotice, setSavedNotice] = useState(false);
@@ -63,6 +68,11 @@ export function ProductionPlanModal({
   const noFootprintItems = useMemo(
     () => items.filter((i) => i.type === "fire_supp" || i.type === "sign_basic"),
     [items],
+  );
+
+  const sinkItem = useMemo(
+    () => interiorItems.find((i) => i.type.startsWith("sink")),
+    [interiorItems],
   );
 
   const hotItems = useMemo(
@@ -110,6 +120,11 @@ export function ProductionPlanModal({
   const svgW = padLeft + boxW + tongueW + 24;
   const svgH = padTop + boxH + 74;
 
+  const sinkX = sinkItem ? padLeft + sinkItem.x * scaleX : padLeft + boxW - 76;
+  const sinkY = sinkItem ? padTop + sinkItem.y * scaleY : padTop + 16;
+  const sinkW = sinkItem ? Math.max(44, sinkItem.w * scaleX) : 68;
+  const sinkH = sinkItem ? Math.max(70, sinkItem.h * scaleY) : boxH - 32;
+
   function clientToSvgPoint(clientX: number, clientY: number) {
     const svg = svgRef.current;
     if (!svg) return null;
@@ -125,29 +140,55 @@ export function ProductionPlanModal({
     const pt = clientToSvgPoint(e.clientX, e.clientY);
     if (!pt) return;
 
-    let edge: OutletMark["edge"] | null = null;
+    const inSinkBox =
+      pt.x >= sinkX - 8 &&
+      pt.x <= sinkX + sinkW + 8 &&
+      pt.y >= sinkY - 8 &&
+      pt.y <= sinkY + sinkH + 8;
+
+    let zone: OutletZone = outletZone;
+    let edge: OutletEdge = "top";
     let offsetFt = 0;
 
-    const nearTop = pt.y >= padTop - 26 && pt.y <= padTop + 16 && pt.x >= padLeft - 8 && pt.x <= padLeft + boxW + 8;
-    const nearBottom = pt.y >= padTop + boxH - 16 && pt.y <= padTop + boxH + 40 && pt.x >= padLeft - 8 && pt.x <= padLeft + boxW + 8;
-    const nearLeft = pt.x >= padLeft - 36 && pt.x <= padLeft + 16 && pt.y >= padTop - 8 && pt.y <= padTop + boxH + 8;
+    if (inSinkBox) {
+      zone = "sink";
+      edge = "right";
+      offsetFt = Math.max(
+        0.25,
+        Math.min(widthFt - 0.25, Number(((pt.y - padTop) / scaleY).toFixed(2))),
+      );
+    } else {
+      const outsideTop = pt.y < padTop - 2;
+      const outsideBottom = pt.y > padTop + boxH + 2;
+      const outsideLeft = pt.x < padLeft - 2;
+      const outsideRight = pt.x > padLeft + boxW + 2;
+      const isOutside = outsideTop || outsideBottom || outsideLeft || outsideRight;
+      zone = isOutside ? "exterior" : "interior";
 
-    if (nearTop) {
-      edge = "top";
-      offsetFt = Math.max(0.25, Math.min(lengthFt - 0.25, Number(((pt.x - padLeft) / scaleX).toFixed(2))));
-    } else if (nearBottom) {
-      edge = "bottom";
-      offsetFt = Math.max(0.25, Math.min(lengthFt - 0.25, Number(((pt.x - padLeft) / scaleX).toFixed(2))));
-    } else if (nearLeft) {
-      edge = "left";
-      offsetFt = Math.max(0.25, Math.min(widthFt - 0.25, Number(((pt.y - padTop) / scaleY).toFixed(2))));
+      const dTop = Math.abs(pt.y - padTop);
+      const dBottom = Math.abs(pt.y - (padTop + boxH));
+      const dLeft = Math.abs(pt.x - padLeft);
+      const dRight = Math.abs(pt.x - (padLeft + boxW));
+      const minD = Math.min(dTop, dBottom, dLeft, dRight);
+
+      if (minD === dTop) {
+        edge = "top";
+        offsetFt = Math.max(0.25, Math.min(lengthFt - 0.25, Number(((pt.x - padLeft) / scaleX).toFixed(2))));
+      } else if (minD === dBottom) {
+        edge = "bottom";
+        offsetFt = Math.max(0.25, Math.min(lengthFt - 0.25, Number(((pt.x - padLeft) / scaleX).toFixed(2))));
+      } else if (minD === dLeft) {
+        edge = "left";
+        offsetFt = Math.max(0.25, Math.min(widthFt - 0.25, Number(((pt.y - padTop) / scaleY).toFixed(2))));
+      } else {
+        edge = "right";
+        offsetFt = Math.max(0.25, Math.min(widthFt - 0.25, Number(((pt.y - padTop) / scaleY).toFixed(2))));
+      }
     }
-
-    if (!edge) return;
 
     setOutlets((prev) => {
       const existingIdx = prev.findIndex(
-        (o) => o.edge === edge && Math.abs(o.offsetFt - offsetFt) <= 0.75,
+        (o) => o.zone === zone && o.edge === edge && Math.abs(o.offsetFt - offsetFt) <= 0.75,
       );
       if (existingIdx !== -1) {
         return prev.filter((_, idx) => idx !== existingIdx);
@@ -155,8 +196,9 @@ export function ProductionPlanModal({
       return [
         ...prev,
         {
-          id: `${edge}-${offsetFt}-${Date.now()}`,
+          id: `${zone}-${edge}-${offsetFt}-${Date.now()}`,
           kind: outletMode,
+          zone,
           edge,
           offsetFt,
         },
@@ -168,18 +210,74 @@ export function ProductionPlanModal({
     setOutlets((prev) => prev.filter((o) => o.id !== id));
   }
 
-  const gfciCount = outlets.filter((o) => o.kind === "GFCI").length;
-  const regularCount = outlets.filter((o) => o.kind === "Regular").length;
-  const todayStr = new Date().toLocaleDateString("es-MX");
+  function outletCoords(o: OutletMark) {
+    if (o.zone === "sink") {
+      return {
+        x: sinkX + sinkW * 0.5,
+        y: padTop + o.offsetFt * scaleY,
+      };
+    }
+    const offsetPx = o.zone === "exterior" ? 12 : 10;
+    if (o.edge === "top") {
+      return {
+        x: padLeft + o.offsetFt * scaleX,
+        y: o.zone === "exterior" ? padTop - offsetPx : padTop + offsetPx,
+      };
+    }
+    if (o.edge === "bottom") {
+      return {
+        x: padLeft + o.offsetFt * scaleX,
+        y: o.zone === "exterior" ? padTop + boxH + offsetPx : padTop + boxH - offsetPx,
+      };
+    }
+    if (o.edge === "left") {
+      return {
+        x: o.zone === "exterior" ? padLeft - offsetPx : padLeft + offsetPx,
+        y: padTop + o.offsetFt * scaleY,
+      };
+    }
+    return {
+      x: o.zone === "exterior" ? padLeft + boxW + offsetPx : padLeft + boxW - offsetPx,
+      y: padTop + o.offsetFt * scaleY,
+    };
+  }
 
-  const edgeLabel = (edge: OutletMark["edge"]) => {
-    if (edge === "top") return lang === "es" ? "Lateral" : "Side";
-    if (edge === "bottom") return lang === "es" ? "Servicio" : "Service";
-    return lang === "es" ? "Trasera" : "Rear";
+  const outletLabel = (o: OutletMark) => {
+    if (o.zone === "sink") return lang === "es" ? "Debajo Sink" : "Under Sink";
+    const prefix = o.zone === "exterior" ? "Ext. " : "";
+    if (o.edge === "top") return `${prefix}${lang === "es" ? "Lateral" : "Side"}`;
+    if (o.edge === "bottom") return `${prefix}${lang === "es" ? "Servicio" : "Service"}`;
+    if (o.edge === "left") return `${prefix}${lang === "es" ? "Trasera" : "Rear"}`;
+    return `${prefix}${lang === "es" ? "Frente/Sink" : "Front/Sink"}`;
   };
 
+  const gfciCount = outlets.filter((o) => o.kind === "GFCI").length;
+  const regularCount = outlets.filter((o) => o.kind === "Regular").length;
+  const interiorOutletCount = outlets.filter((o) => o.zone === "interior").length;
+  const exteriorOutletCount = outlets.filter((o) => o.zone === "exterior").length;
+  const sinkOutletCount = outlets.filter((o) => o.zone === "sink").length;
+  const todayStr = new Date().toLocaleDateString("es-MX");
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#0a0b0e] text-zinc-100 print:static print:bg-white print:text-black">
+    <div
+      id="production-plan-print-root"
+      className="fixed inset-0 z-50 flex flex-col bg-[#0a0b0e] text-zinc-100 print:static print:bg-white print:text-black"
+    >
+      <style media="print">{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #production-plan-print-root,
+          #production-plan-print-root * { visibility: visible !important; }
+          #production-plan-print-root {
+            position: fixed !important;
+            inset: 0 !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            overflow: visible !important;
+          }
+        }
+      `}</style>
+
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-[#111318] px-4 py-2.5 print:hidden">
         <div className="text-xs">
           <span className="font-black tracking-widest text-zinc-400">
@@ -237,7 +335,7 @@ export function ProductionPlanModal({
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[275px_1fr] print:block">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[285px_1fr] print:block">
         <aside className="space-y-4 overflow-y-auto border-r border-zinc-800 bg-[#0f1116] p-4 text-xs print:hidden">
           <div>
             <p className="text-[10px] font-black tracking-widest text-zinc-400">
@@ -259,8 +357,32 @@ export function ProductionPlanModal({
                 </button>
               ))}
             </div>
+
+            <div className="mt-2 grid grid-cols-3 gap-1 text-[10px] font-bold">
+              {(
+                [
+                  { id: "interior", label: "Interior" },
+                  { id: "exterior", label: "Exterior" },
+                  { id: "sink", label: "Bajo Sink" },
+                ] as const
+              ).map((z) => (
+                <button
+                  key={z.id}
+                  type="button"
+                  onClick={() => setOutletZone(z.id)}
+                  className={`rounded border py-1 ${
+                    outletZone === z.id
+                      ? "border-red-500 bg-red-600/25 text-red-200"
+                      : "border-zinc-800 bg-zinc-950 text-zinc-400"
+                  }`}
+                >
+                  {z.label}
+                </button>
+              ))}
+            </div>
+
             <p className="mt-1.5 text-[11px] text-zinc-400">
-              Haz clic o toca sobre una orilla del trailer en el plano para colocar un contacto ({outletMode}). Toca un contacto para quitarlo.
+              Toca o haz clic adentro para interior, afuera para exterior, o en el recuadro rojo del sink. Toca un contacto para quitarlo.
             </p>
 
             {outlets.length > 0 && (
@@ -276,8 +398,8 @@ export function ProductionPlanModal({
                           o.kind === "GFCI" ? "bg-red-500" : "bg-sky-500"
                         }`}
                       />
-                      <strong>{idx + 1}.</strong> {o.kind} · {edgeLabel(o.edge)} ·{" "}
-                      {Math.round(o.offsetFt * 12)}&quot;
+                      <strong>{idx + 1}.</strong> {o.kind} · {outletLabel(o)} ·{" "}
+                      {Math.round(o.offsetFt * 12)}"
                     </span>
                     <button
                       type="button"
@@ -327,10 +449,6 @@ export function ProductionPlanModal({
               className="mt-1.5 w-full rounded border border-zinc-700 bg-zinc-950 p-2 text-xs text-white"
             />
           </div>
-
-          <p className="text-[11px] leading-relaxed text-zinc-400">
-            El equipo, tarja, salidas de emergencia y ventanas vienen de la cotización. Para moverlos, cámbialos en el cotizador.
-          </p>
         </aside>
 
         <main className="overflow-auto bg-zinc-900 p-4 print:bg-white print:p-0">
@@ -351,7 +469,7 @@ export function ProductionPlanModal({
                   {widthFt} × {lengthFt} FT · {lengthFt}FT ENCLOSED{" "}
                   {trailerKind === "snow_cone" ? "SNOWCONE" : "KITCHEN READY"}
                 </div>
-                <div>UNIDADES: PULGADAS (&quot;) · REJILLA 1 FT</div>
+                <div>UNIDADES: PULGADAS (") · REJILLA 1 FT</div>
                 <div>
                   DESTINO: {stateName.toUpperCase()} ({stateCode})
                 </div>
@@ -381,36 +499,18 @@ export function ProductionPlanModal({
                     fontSize={10}
                     fontWeight="bold"
                   >
-                    CAMPANA {hoodFt} FT · LÍNEA INTERIOR {lengthFt * 12}&quot;
+                    CAMPANA {hoodFt} FT · LÍNEA INTERIOR {lengthFt * 12}"
                   </text>
                 )}
 
                 <rect
-                  x={padLeft}
-                  y={padTop - 16}
-                  width={boxW}
-                  height={16}
+                  x={padLeft - 22}
+                  y={padTop - 22}
+                  width={boxW + 44}
+                  height={boxH + 44}
                   fill="#f8fafc"
                   stroke="#cbd5e1"
-                  strokeDasharray="3 3"
-                />
-                <rect
-                  x={padLeft - 16}
-                  y={padTop}
-                  width={16}
-                  height={boxH}
-                  fill="#f8fafc"
-                  stroke="#cbd5e1"
-                  strokeDasharray="3 3"
-                />
-                <rect
-                  x={padLeft}
-                  y={padTop + boxH}
-                  width={boxW}
-                  height={24}
-                  fill="#f8fafc"
-                  stroke="#cbd5e1"
-                  strokeDasharray="3 3"
+                  strokeDasharray="4 4"
                 />
 
                 <rect
@@ -421,6 +521,17 @@ export function ProductionPlanModal({
                   fill="#ffffff"
                   stroke="#0f172a"
                   strokeWidth={2.5}
+                />
+
+                <rect
+                  x={sinkX}
+                  y={sinkY}
+                  width={sinkW}
+                  height={sinkH}
+                  fill="rgba(220, 38, 38, 0.06)"
+                  stroke="#dc2626"
+                  strokeWidth={1.6}
+                  strokeDasharray="4 3"
                 />
 
                 {Array.from({ length: lengthFt + 1 }, (_, i) => (
@@ -488,7 +599,7 @@ export function ProductionPlanModal({
                         fontSize={7}
                         fill="#475569"
                       >
-                        {Math.round(it.w * 12)}&quot;
+                        {Math.round(it.w * 12)}"
                       </text>
                     </g>
                   );
@@ -513,7 +624,7 @@ export function ProductionPlanModal({
                         fontSize={8.5}
                         fontWeight="bold"
                       >
-                        VENTANA {idx + 1} · {Math.round(win.widthFt * 12)}&quot;
+                        VENTANA {idx + 1} · {Math.round(win.widthFt * 12)}"
                       </text>
                     </g>
                   );
@@ -542,23 +653,21 @@ export function ProductionPlanModal({
                 )}
 
                 {outlets.map((o, idx) => {
-                  const ox =
-                    o.edge === "left"
-                      ? padLeft - 8
-                      : padLeft + o.offsetFt * scaleX;
-                  const oy =
-                    o.edge === "top"
-                      ? padTop - 8
-                      : o.edge === "bottom"
-                        ? padTop + boxH + 8
-                        : padTop + o.offsetFt * scaleY;
+                  const pos = outletCoords(o);
                   const fill = o.kind === "GFCI" ? "#dc2626" : "#2563eb";
                   return (
                     <g key={o.id}>
-                      <circle cx={ox} cy={oy} r={8.5} fill={fill} stroke="#fff" strokeWidth={1.5} />
+                      <circle
+                        cx={pos.x}
+                        cy={pos.y}
+                        r={9}
+                        fill={fill}
+                        stroke={o.zone === "exterior" ? "#facc15" : "#ffffff"}
+                        strokeWidth={1.8}
+                      />
                       <text
-                        x={ox}
-                        y={oy + 3}
+                        x={pos.x}
+                        y={pos.y + 3}
                         textAnchor="middle"
                         fontSize={8}
                         fill="#fff"
@@ -615,7 +724,7 @@ export function ProductionPlanModal({
                   fontSize={10}
                   fontWeight="bold"
                 >
-                  TOTAL {lengthFt}&apos;-0&quot; ({lengthFt * 12}&quot;)
+                  TOTAL {lengthFt}'-0" ({lengthFt * 12}")
                 </text>
               </svg>
             </div>
@@ -623,6 +732,7 @@ export function ProductionPlanModal({
             <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-zinc-300 pt-2 font-mono text-[10px]">
               <span>● CONTACTO GFCI ({gfciCount})</span>
               <span>● CONTACTO REGULAR ({regularCount})</span>
+              <span>INT: {interiorOutletCount} · EXT: {exteriorOutletCount} · SINK: {sinkOutletCount}</span>
               <span>□ CAMPANA {hoodFt} FT</span>
               <span>EJES: {axles}</span>
               <span>PAGO: {paymentMode === "rent2own" ? "RENT2OWN" : "CONTADO"}</span>
@@ -646,7 +756,7 @@ export function ProductionPlanModal({
                         <td className="p-1.5 font-bold">{idx + 1}</td>
                         <td className="p-1.5">{it.name}</td>
                         <td className="p-1.5">1</td>
-                        <td className="p-1.5">{Math.round(it.w * 12)}&quot;</td>
+                        <td className="p-1.5">{Math.round(it.w * 12)}"</td>
                         <td className="p-1.5 uppercase">{it.placement}</td>
                       </tr>
                     ))}
@@ -659,7 +769,7 @@ export function ProductionPlanModal({
                       ? outlets
                           .map(
                             (o, i) =>
-                              `${i + 1}. ${o.kind} (${edgeLabel(o.edge)} ${Math.round(o.offsetFt * 12)}")`,
+                              `${i + 1}. ${o.kind} (${outletLabel(o)} ${Math.round(o.offsetFt * 12)}")`,
                           )
                           .join(" · ")
                       : "—"}
