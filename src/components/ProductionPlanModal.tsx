@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type {
   DoorPlacement,
@@ -48,6 +48,7 @@ export function ProductionPlanModal({
   door: DoorPlacement;
   emergencyWindow?: EmergencyWindowPlacement;
 }) {
+  const [mounted, setMounted] = useState(false);
   const [lang, setLang] = useState<"es" | "en">("es");
   const [outletMode, setOutletMode] = useState<"GFCI" | "Regular">("GFCI");
   const [outletZone, setOutletZone] = useState<OutletZone>("interior");
@@ -57,7 +58,12 @@ export function ProductionPlanModal({
   const [outlets, setOutlets] = useState<OutletMark[]>([]);
   const svgRef = useRef<SVGSVGElement>(null);
 
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const widthFt = 8.5;
+
   const interiorItems = useMemo(
     () => items.filter((i) => i.placement !== "exterior" && i.type !== "sign_basic"),
     [items],
@@ -80,6 +86,7 @@ export function ProductionPlanModal({
     () => interiorItems.filter((i) => i.isHotGas),
     [interiorItems],
   );
+
   const hoodFt = useMemo(() => {
     if (!hotItems.length) return 0;
     const minX = Math.min(...hotItems.map((i) => i.x));
@@ -109,7 +116,39 @@ export function ProductionPlanModal({
     return list;
   }, [outlets.length, interiorItems, lengthFt, lang]);
 
-  if (!open) return null;
+  const tableRows = useMemo(() => {
+    const base = interiorItems.map((it, idx) => {
+      const wall =
+        it.placement === "exterior"
+          ? "EXTERIOR"
+          : it.y < 2.2
+            ? "LATERAL"
+            : it.y + it.h > widthFt - 2.2
+              ? "SERVICIO"
+              : "FRENTE";
+      return {
+        code: String(idx + 1),
+        name: it.name,
+        qty: 1,
+        lengthIn: `${Math.round(it.w * 12)}"`,
+        wall,
+        mount: it.placement.toUpperCase(),
+      };
+    });
+    if (hoodFt > 0) {
+      base.push({
+        code: "C",
+        name: "CAMPANA",
+        qty: 1,
+        lengthIn: `${hoodFt} FT`,
+        wall: "LATERAL",
+        mount: "ELEVADO",
+      });
+    }
+    return base;
+  }, [interiorItems, hoodFt]);
+
+  if (!open || !mounted) return null;
 
   const scaleX = 46;
   const scaleY = 38;
@@ -244,13 +283,6 @@ export function ProductionPlanModal({
     };
   }
 
-  const wallLabel = (it: Equipment) => {
-    if (it.placement === "exterior") return "EXTERIOR";
-    if (it.y < 2.2) return "LATERAL";
-    if (it.y + it.h > widthFt - 2.2) return "SERVICIO";
-    return "FRENTE";
-  };
-
   const outletLabel = (o: OutletMark) => {
     if (o.zone === "sink") {
       return o.edge === "left" ? "SINK IZQ" : "SINK DER";
@@ -265,28 +297,6 @@ export function ProductionPlanModal({
   const gfciCount = outlets.filter((o) => o.kind === "GFCI").length;
   const regularCount = outlets.filter((o) => o.kind === "Regular").length;
   const todayStr = new Date().toLocaleDateString("es-MX");
-
-  const tableRows = useMemo(() => {
-    const base = interiorItems.map((it, idx) => ({
-      code: String(idx + 1),
-      name: it.name,
-      qty: 1,
-      lengthIn: `${Math.round(it.w * 12)}"`,
-      wall: wallLabel(it),
-      mount: it.placement.toUpperCase(),
-    }));
-    if (hoodFt > 0) {
-      base.push({
-        code: "C",
-        name: "CAMPANA",
-        qty: 1,
-        lengthIn: `${hoodFt} FT`,
-        wall: "LATERAL",
-        mount: "ELEVADO",
-      });
-    }
-    return base;
-  }, [interiorItems, hoodFt, widthFt]);
 
   const half = Math.ceil(tableRows.length / 2);
   const leftRows = tableRows.slice(0, half);
@@ -529,7 +539,6 @@ export function ProductionPlanModal({
             id="production-plan-print-sheet"
             className="mx-auto max-w-[1060px] border-2 border-slate-900 bg-white p-4 text-black shadow-xl"
           >
-            {/* Encabezado estilo CAD */}
             <div className="flex flex-wrap items-start justify-between border-b-2 border-slate-900 pb-1.5">
               <div>
                 <p className="font-mono text-[9.5px] font-bold tracking-[0.18em] text-slate-600">
@@ -559,7 +568,6 @@ export function ProductionPlanModal({
               </div>
             )}
 
-            {/* Plano en planta */}
             <div className="mt-2 overflow-x-auto">
               <svg
                 ref={svgRef}
@@ -839,7 +847,6 @@ export function ProductionPlanModal({
                   TOTAL {lengthFt}'-0" ({lengthFt * 12}")
                 </text>
 
-                {/* Recuadro de Tanques de Agua */}
                 <g transform={`translate(${svgW - 166}, ${svgH - 46})`}>
                   <rect width={154} height={40} fill="#fff" stroke="#0f172a" strokeWidth={1.2} />
                   <text x={6} y={13} fontSize={7.5} fontWeight="bold">TANQUES DE AGUA</text>
@@ -849,7 +856,6 @@ export function ProductionPlanModal({
               </svg>
             </div>
 
-            {/* Leyenda */}
             <div className="mt-1.5 flex flex-wrap items-center gap-4 border-t border-slate-400 pt-1 font-mono text-[9px]">
               <span>● CONTACTO GFCI ({gfciCount})</span>
               <span>◐ CONTACTO REGULAR ({regularCount})</span>
@@ -857,7 +863,6 @@ export function ProductionPlanModal({
               <span>□ CAMPANA</span>
             </div>
 
-            {/* Tablas 2 columnas + Cajetín Kappa */}
             <div className="mt-1.5 grid grid-cols-1 gap-2 lg:grid-cols-[1.55fr_1fr]">
               <div className="flex flex-col justify-between border border-slate-800">
                 <div className="grid grid-cols-2 divide-x divide-slate-300">
@@ -942,7 +947,7 @@ export function ProductionPlanModal({
                   </div>
                   <div className="flex justify-between px-2 py-0.5">
                     <span className="text-slate-500">ESTADO</span>
-                    <span>{stateName}</span>
+                    <span>{stateCode} · {stateName}</span>
                   </div>
                   <div className="flex justify-between px-2 py-0.5">
                     <span className="text-slate-500">EJES</span>
@@ -967,5 +972,5 @@ export function ProductionPlanModal({
     </div>
   );
 
-  return typeof document !== "undefined" ? createPortal(content, document.body) : content;
+  return createPortal(content, document.body);
 }
