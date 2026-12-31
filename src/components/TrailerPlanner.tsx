@@ -433,6 +433,36 @@ function findNextInteriorSlot(
   return { x: startLimit, y: 0, w, h, rotation: 0 };
 }
 
+function alignRowToAisle(list: Equipment[]): Equipment[] {
+  const topRow = list.filter(
+    (i) => i.placement !== "wall" && i.placement !== "exterior" && i.y < 2.2,
+  );
+  const bottomRow = list.filter(
+    (i) =>
+      i.placement !== "wall" &&
+      i.placement !== "exterior" &&
+      !i.type.startsWith("sink") &&
+      i.y + i.h > TRAILER_WIDTH - 2.2,
+  );
+
+  const topAisleY = topRow.length ? Math.max(...topRow.map((i) => i.h)) : 0;
+  const bottomAisleY = bottomRow.length
+    ? TRAILER_WIDTH - Math.max(...bottomRow.map((i) => i.h))
+    : TRAILER_WIDTH;
+
+  return list.map((item) => {
+    if (item.placement === "wall" || item.placement === "exterior") return item;
+    if (item.type.startsWith("sink")) return item;
+    if (item.y < 2.2) {
+      return { ...item, y: Number((topAisleY - item.h).toFixed(2)) };
+    }
+    if (item.y + item.h > TRAILER_WIDTH - 2.2) {
+      return { ...item, y: Number(bottomAisleY.toFixed(2)) };
+    }
+    return item;
+  });
+}
+
 function frontIndicator(rotation: number) {
   const deg = ((rotation % 360) + 360) % 360;
   if (deg === 0) return "bottom-0 left-2 right-2 h-1";
@@ -967,7 +997,7 @@ export function TrailerPlanner() {
       return;
     }
     const slot = findNextInteriorSlot(template, items, length, sinkRule, allowSinkFlush, 0);
-    setItems((prev) => [...prev, { ...template, ...slot, id }]);
+    setItems((prev) => alignRowToAisle([...prev, { ...template, ...slot, id }]));
     setSelectedId(id);
   }
 
@@ -978,7 +1008,7 @@ export function TrailerPlanner() {
       const realIndex = prev.length - 1 - idx;
       const removed = prev[realIndex];
       if (removed.id === selectedId) setSelectedId(null);
-      return prev.filter((_, i) => i !== realIndex);
+      return alignRowToAisle(prev.filter((_, i) => i !== realIndex));
     });
   }
 
@@ -1028,7 +1058,7 @@ export function TrailerPlanner() {
         }
         const candidate: Equipment = { ...item, w: nextW, h: nextH, x: nextX, y: nextY, rotation: nextRotation };
         if (!canPlace(candidate, prev, sinkRule, allowSinkFlush, item.id)) return prev;
-        return prev.map((e) => (e.id === item.id ? candidate : e));
+        return alignRowToAisle(prev.map((e) => (e.id === item.id ? candidate : e)));
       });
     }
 
