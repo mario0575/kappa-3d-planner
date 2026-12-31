@@ -105,7 +105,6 @@ interface Shared3DPayload {
 const TRAILER_WIDTH = 8.5;
 const TONGUE_ZONE_FT = 4.2;
 const SERVING_COUNTER_DEPTH_FT = 19 / 12;
-const HOT_TO_COLD_CLEARANCE_FT = 0.5;
 const HOOD_OVERHANG_FT = 0.5;
 const CELL = 42;
 const SCALE = 0.7;
@@ -307,21 +306,6 @@ function autoWallRotation(cx: number, cy: number, length: number) {
   return cy < TRAILER_WIDTH / 2 ? 0 : 180;
 }
 
-function isColdUnit(item: { category?: string; type?: string }) {
-  return (
-    item.category === "Refrigeración" ||
-    item.category === "Congeladores" ||
-    item.type?.includes("fridge") ||
-    item.type?.includes("prep") ||
-    item.type?.includes("chefbase") ||
-    item.type?.includes("freezer")
-  );
-}
-
-function isHotUnit(item: { isHotGas?: boolean; type?: string }) {
-  return Boolean(item.isHotGas) || item.type === "pizzaoven";
-}
-
 function overlaps(
   a: { x: number; y: number; w: number; h: number },
   b: { x: number; y: number; w: number; h: number },
@@ -348,7 +332,6 @@ function canPlace(
   },
   existing: Equipment[],
   sinkRule: SinkRuleRegion,
-  allowFlush = false,
   ignoreId?: string,
 ) {
   const others = existing.filter((item) => item.id !== ignoreId);
@@ -357,24 +340,17 @@ function canPlace(
   }
   if (candidate.placement === "wall") return true;
 
-  if (!allowFlush) {
-    const sinkClearance = getSinkClearanceFt(sinkRule);
-    const hitsSink = candidate.type?.startsWith("sink")
-      ? others.some((o) => o.placement !== "wall" && o.placement !== "exterior" && overlaps(candidate, o, sinkClearance))
-      : others.some((o) => o.type?.startsWith("sink") && overlaps(candidate, o, sinkClearance));
-    if (hitsSink) return false;
-
-    const candCold = isColdUnit(candidate);
-    const candHot = isHotUnit(candidate);
-    if (candCold || candHot) {
-      const hitsHotCold = others.some((o) => {
-        if (o.placement === "wall" || o.placement === "exterior") return false;
-        const pair = (candCold && isHotUnit(o)) || (candHot && isColdUnit(o));
-        return pair && overlaps(candidate, o, HOT_TO_COLD_CLEARANCE_FT);
-      });
-      if (hitsHotCold) return false;
-    }
-  }
+  // Regla sanitaria estricta de la tarja (CA/WA: 2.0 ft, resto de EE. UU.: 1.5 ft)
+  const sinkClearance = getSinkClearanceFt(sinkRule);
+  const hitsSink = candidate.type?.startsWith("sink")
+    ? others.some(
+        (o) =>
+          o.placement !== "wall" &&
+          o.placement !== "exterior" &&
+          overlaps(candidate, o, sinkClearance),
+      )
+    : others.some((o) => o.type?.startsWith("sink") && overlaps(candidate, o, sinkClearance));
+  if (hitsSink) return false;
 
   if (candidate.placement === "counter") {
     const collidingBase = others.find((i) => i.placement === "base" && overlaps(candidate, i, -0.02));
@@ -399,7 +375,6 @@ function findNextInteriorSlot(
   existing: Equipment[],
   length: number,
   sinkRule: SinkRuleRegion,
-  allowFlush: boolean,
   minStartX = 0,
 ): { x: number; y: number; w: number; h: number; rotation: number } {
   const w = Math.min(template.w, length);
@@ -420,13 +395,13 @@ function findNextInteriorSlot(
   const sortedXs = Array.from(candidateXs).sort((a, b) => a - b);
 
   for (const x of sortedXs) {
-    if (canPlace({ ...template, x, y: 0, w, h }, existing, sinkRule, allowFlush)) {
+    if (canPlace({ ...template, x, y: 0, w, h }, existing, sinkRule)) {
       return { x, y: 0, w, h, rotation: 0 };
     }
   }
   const bottomY = Number((TRAILER_WIDTH - h).toFixed(2));
   for (const x of sortedXs) {
-    if (canPlace({ ...template, x, y: bottomY, w, h }, existing, sinkRule, allowFlush)) {
+    if (canPlace({ ...template, x, y: bottomY, w, h }, existing, sinkRule)) {
       return { x, y: bottomY, w, h, rotation: 180 };
     }
   }
@@ -514,7 +489,6 @@ export function TrailerPlanner() {
   const [length, setLength] = useState<number>(16);
   const [sinkInches, setSinkInches] = useState<63 | 74 | 92>(92);
   const [snapStep] = useState<number>(0.5);
-  const [allowSinkFlush, setAllowSinkFlush] = useState<boolean>(true);
   const [promo, setPromo] = useState<PromoId>("none");
   const [sellerDiscountUsd, setSellerDiscountUsd] = useState<number>(0);
   const [hiddenCostUsd, setHiddenCostUsd] = useState<number>(0);
@@ -1063,7 +1037,7 @@ export function TrailerPlanner() {
       setSelectedId(id);
       return;
     }
-    const slot = findNextInteriorSlot(template, items, length, sinkRule, allowSinkFlush, 0);
+    const slot = findNextInteriorSlot(template, items, length, sinkRule, 0);
     setItems((prev) => alignRowToAisle([...prev, { ...template, ...slot, id }]));
     setSelectedId(id);
   }
@@ -1111,8 +1085,15 @@ export function TrailerPlanner() {
       const nextY = clamp(snap(rawCenterY - nextH / 2, snapStep), 0, Math.max(0, TRAILER_WIDTH - nextH));
 
       setItems((prev) => {
-        if (allowSinkFlush && item.placement !== "wall") {
-          const targets = prev.filter((o) => o.id !== item.id && o.placement !== "wall" && o.placement !== "exterior");
+        // Imán automático entre equipos (excluye la tarja para respetar su margen sanitario)
+        if (item.placement !== "wall") {
+          const targets = prev.filter(
+            (o) =>
+              o.id !== item.id &&
+              o.placement !== "wall" &&
+              o.placement !== "exterior" &&
+              !o.type.startsWith("sink"),
+          );
           for (const t of targets) {
             const sameRow = nextY < t.y + t.h + 0.25 && nextY + nextH > t.y - 0.25;
             if (!sameRow) continue;
@@ -1124,7 +1105,7 @@ export function TrailerPlanner() {
           }
         }
         const candidate: Equipment = { ...item, w: nextW, h: nextH, x: nextX, y: nextY, rotation: nextRotation };
-        if (!canPlace(candidate, prev, sinkRule, allowSinkFlush, item.id)) return prev;
+        if (!canPlace(candidate, prev, sinkRule, item.id)) return prev;
         return alignRowToAisle(prev.map((e) => (e.id === item.id ? candidate : e)));
       });
     }
@@ -1645,15 +1626,6 @@ export function TrailerPlanner() {
               {t.rent2OwnTable}
             </button>
           )}
-          <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-bold text-white">
-            <input
-              type="checkbox"
-              checked={allowSinkFlush}
-              onChange={(e) => setAllowSinkFlush(e.target.checked)}
-              className="accent-red-600"
-            />
-            {t.flush}
-          </label>
 
           {step < 5 ? (
             <div className="flex rounded-lg border border-zinc-700 bg-zinc-950 p-0.5 text-xs font-bold">
