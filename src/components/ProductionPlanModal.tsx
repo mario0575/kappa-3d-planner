@@ -19,6 +19,13 @@ interface OutletMark {
   offsetFt: number;
 }
 
+function fmtFtIn(ft: number): string {
+  const totalIn = Math.round(ft * 12);
+  const feet = Math.floor(totalIn / 12);
+  const inches = totalIn % 12;
+  return `${feet}'-${inches}"`;
+}
+
 export function ProductionPlanModal({
   open,
   onClose,
@@ -158,17 +165,67 @@ export function ProductionPlanModal({
     return base;
   }, [interiorItems, hoodFt]);
 
+  const topDims = useMemo(() => {
+    const candidates = interiorItems
+      .filter((i) => !i.type.startsWith("sink") && i.type !== "minisplit" && i.y < 3.4)
+      .sort((a, b) => a.x - b.x);
+    const segments: { start: number; end: number; kind: "eq" | "gap" }[] = [];
+    let cursor = 0;
+    for (const it of candidates) {
+      if (it.x - cursor >= 0.45) {
+        segments.push({ start: cursor, end: it.x, kind: "gap" });
+      }
+      const segEnd = Math.min(lengthFt, it.x + it.w);
+      if (segEnd > cursor) {
+        segments.push({ start: Math.max(cursor, it.x), end: segEnd, kind: "eq" });
+        cursor = Math.max(cursor, segEnd);
+      }
+    }
+    const sinkEdge = sinkItem ? sinkItem.x : lengthFt;
+    if (sinkEdge - cursor >= 0.45) {
+      segments.push({ start: cursor, end: sinkEdge, kind: "gap" });
+    }
+    return segments;
+  }, [interiorItems, lengthFt, sinkItem]);
+
+  const bottomDims = useMemo(() => {
+    const sorted = [...windows]
+      .map((w, i) => ({
+        id: w.id ?? `win-${i}`,
+        start: Math.max(0, w.offsetFt),
+        end: Math.min(lengthFt, w.offsetFt + w.widthFt),
+        label: `W${i + 1}`,
+      }))
+      .sort((a, b) => a.start - b.start);
+
+    const segments: { start: number; end: number; kind: "win" | "gap"; label?: string }[] = [];
+    let cursor = 0;
+    for (const w of sorted) {
+      if (w.start - cursor >= 0.4) {
+        segments.push({ start: cursor, end: w.start, kind: "gap" });
+      }
+      if (w.end > w.start) {
+        segments.push({ start: w.start, end: w.end, kind: "win", label: w.label });
+        cursor = Math.max(cursor, w.end);
+      }
+    }
+    if (lengthFt - cursor >= 0.4) {
+      segments.push({ start: cursor, end: lengthFt, kind: "gap" });
+    }
+    return segments;
+  }, [windows, lengthFt]);
+
   if (!open || !mounted) return null;
 
   const scaleX = 46;
   const scaleY = 38;
   const tongueW = 135;
-  const padLeft = 82;
-  const padTop = 64;
+  const padLeft = 104;
+  const padTop = 108;
   const boxW = lengthFt * scaleX;
   const boxH = widthFt * scaleY;
-  const svgW = padLeft + boxW + tongueW + 24;
-  const svgH = padTop + boxH + 78;
+  const svgW = padLeft + boxW + tongueW + 58;
+  const svgH = padTop + boxH + 116;
 
   const sinkX = sinkItem ? padLeft + sinkItem.x * scaleX : padLeft + boxW - 76;
   const sinkY = sinkItem ? padTop + sinkItem.y * scaleY : padTop + 16;
@@ -311,6 +368,7 @@ export function ProductionPlanModal({
   const half = Math.ceil(tableRows.length / 2);
   const leftRows = tableRows.slice(0, half);
   const rightRows = tableRows.slice(half);
+  const sinkClearanceFt = stateCode === "CA" || stateCode === "WA" ? 2.0 : 1.5;
 
   const content = (
     <div
@@ -367,7 +425,7 @@ export function ProductionPlanModal({
             page-break-inside: avoid !important;
           }
           #production-plan-print-sheet svg {
-            max-height: 350px !important;
+            max-height: 365px !important;
             width: 100% !important;
           }
         }
@@ -491,7 +549,7 @@ export function ProductionPlanModal({
                         }`}
                       />
                       <strong>{idx + 1}.</strong> {o.kind} · {outletLabel(o)} ·{" "}
-                      {Math.round(o.offsetFt * 12)}"
+                      {Math.round(o.offsetFt * 12)}&quot;
                     </span>
                     <button
                       type="button"
@@ -565,7 +623,7 @@ export function ProductionPlanModal({
                   {widthFt} × {lengthFt} FT · {lengthFt}FT ENCLOSED{" "}
                   {trailerKind === "snow_cone" ? "SNOWCONE" : "KITCHEN READY"}
                 </div>
-                <div>UNIDADES: PULGADAS (") · REJILLA 1 FT</div>
+                <div>UNIDADES: PIES-PULGADAS (&apos;-&quot;) · REJILLA 1 FT</div>
                 <div>DESTINO: {stateName.toUpperCase()}</div>
               </div>
             </div>
@@ -583,42 +641,110 @@ export function ProductionPlanModal({
                 ref={svgRef}
                 onClick={handlePlanClick}
                 viewBox={`0 0 ${svgW} ${svgH}`}
-                className="w-full min-w-[780px] cursor-crosshair touch-manipulation select-none font-mono"
+                className="w-full min-w-[820px] cursor-crosshair touch-manipulation select-none font-mono"
               >
-                <text
-                  x={padLeft + boxW / 2}
-                  y={14}
-                  textAnchor="middle"
-                  fontSize={8.5}
-                  fill="#334155"
-                >
-                  LÍNEA INTERIOR {Math.round((lengthFt - 1.5) * 12)}"
+                {/* Cota total superior (verde) */}
+                <line x1={padLeft} y1={18} x2={padLeft + boxW} y2={18} stroke="#16a34a" strokeWidth={1.6} />
+                <line x1={padLeft} y1={12} x2={padLeft} y2={padTop} stroke="#dc2626" strokeWidth={0.9} />
+                <line x1={padLeft + boxW} y1={12} x2={padLeft + boxW} y2={padTop} stroke="#dc2626" strokeWidth={0.9} />
+                <rect x={padLeft + boxW / 2 - 42} y={9} width={84} height={16} fill="#fff" />
+                <text x={padLeft + boxW / 2} y={20} textAnchor="middle" fontSize={10} fontWeight="bold" fill="#15803d">
+                  {fmtFtIn(lengthFt)}
                 </text>
-                {hoodSpec && (
+
+                {/* Espesor de muro extremo izquierdo y derecho */}
+                <text x={padLeft - 8} y={38} textAnchor="end" fontSize={7.5} fontWeight="bold" fill="#dc2626">
+                  0&apos;-1.5&quot;
+                </text>
+                <text x={padLeft + boxW + 8} y={38} textAnchor="start" fontSize={7.5} fontWeight="bold" fill="#dc2626">
+                  0&apos;-1.5&quot;
+                </text>
+
+                {/* Cotas parciales superiores (equipos y huecos) */}
+                {topDims.map((seg, i) => {
+                  const x1 = padLeft + seg.start * scaleX;
+                  const x2 = padLeft + seg.end * scaleX;
+                  const mid = (x1 + x2) / 2;
+                  const isGap = seg.kind === "gap";
+                  return (
+                    <g key={`tdim-${i}`}>
+                      <line x1={x1} y1={42} x2={x1} y2={padTop} stroke="#dc2626" strokeWidth={0.7} strokeDasharray="2 2" />
+                      <line x1={x2} y1={42} x2={x2} y2={padTop} stroke="#dc2626" strokeWidth={0.7} strokeDasharray="2 2" />
+                      <line
+                        x1={x1}
+                        y1={56}
+                        x2={x2}
+                        y2={56}
+                        stroke={isGap ? "#0284c7" : "#16a34a"}
+                        strokeWidth={1.2}
+                        strokeDasharray={isGap ? "3 2" : undefined}
+                      />
+                      <rect x={mid - 26} y={44} width={52} height={13} fill="#fff" />
+                      <text
+                        x={mid}
+                        y={53}
+                        textAnchor="middle"
+                        fontSize={8}
+                        fontWeight="bold"
+                        fill={isGap ? "#0369a1" : "#15803d"}
+                      >
+                        {fmtFtIn(seg.end - seg.start)}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* Cota lateral izquierda (ancho total + puerta) */}
+                <line x1={26} y1={padTop} x2={26} y2={padTop + boxH} stroke="#16a34a" strokeWidth={1.6} />
+                <line x1={20} y1={padTop} x2={padLeft} y2={padTop} stroke="#dc2626" strokeWidth={0.85} />
+                <line x1={20} y1={padTop + boxH} x2={padLeft} y2={padTop + boxH} stroke="#dc2626" strokeWidth={0.85} />
+                <text
+                  x={18}
+                  y={padTop + boxH / 2}
+                  textAnchor="middle"
+                  fontSize={10}
+                  fontWeight="bold"
+                  fill="#15803d"
+                  transform={`rotate(-90 18 ${padTop + boxH / 2})`}
+                >
+                  {fmtFtIn(widthFt)}
+                </text>
+
+                {/* Cota de puerta en lateral izquierdo */}
+                <line x1={54} y1={padTop + boxH - (door.offsetFt + (door.widthFt ?? 3)) * scaleY} x2={54} y2={padTop + boxH - door.offsetFt * scaleY} stroke="#16a34a" strokeWidth={1.2} />
+                <text
+                  x={48}
+                  y={padTop + boxH - (door.offsetFt + (door.widthFt ?? 3) / 2) * scaleY}
+                  textAnchor="middle"
+                  fontSize={8}
+                  fontWeight="bold"
+                  fill="#15803d"
+                  transform={`rotate(-90 48 ${padTop + boxH - (door.offsetFt + (door.widthFt ?? 3) / 2) * scaleY})`}
+                >
+                  {fmtFtIn(door.widthFt ?? 3)}
+                </text>
+
+                {/* Cota derecha de tarja y holgura sanitaria */}
+                {sinkItem && (
                   <g>
                     <line
-                      x1={padLeft + hoodSpec.startX * scaleX}
-                      y1={24}
-                      x2={padLeft + hoodSpec.endX * scaleX}
-                      y2={24}
-                      stroke="#0f172a"
+                      x1={padLeft + boxW + 18}
+                      y1={padTop}
+                      x2={padLeft + boxW + 18}
+                      y2={padTop + boxH}
+                      stroke="#16a34a"
                       strokeWidth={1.2}
                     />
-                    <rect
-                      x={padLeft + ((hoodSpec.startX + hoodSpec.endX) / 2) * scaleX - 52}
-                      y={16}
-                      width={104}
-                      height={14}
-                      fill="#fff"
-                    />
                     <text
-                      x={padLeft + ((hoodSpec.startX + hoodSpec.endX) / 2) * scaleX}
-                      y={26}
+                      x={padLeft + boxW + 30}
+                      y={padTop + boxH / 2}
                       textAnchor="middle"
-                      fontSize={9}
+                      fontSize={8.5}
                       fontWeight="bold"
+                      fill="#15803d"
+                      transform={`rotate(-90 ${padLeft + boxW + 30} ${padTop + boxH / 2})`}
                     >
-                      CAMPANA {hoodSpec.ft} FT
+                      SINK {fmtFtIn(sinkItem.w)} · CLR {fmtFtIn(sinkClearanceFt)}
                     </text>
                   </g>
                 )}
@@ -667,7 +793,7 @@ export function ProductionPlanModal({
                     {i < lengthFt && (
                       <text
                         x={padLeft + (i + 0.5) * scaleX}
-                        y={padTop - 4}
+                        y={padTop - 5}
                         textAnchor="middle"
                         fontSize={7.5}
                         fill="#475569"
@@ -699,7 +825,7 @@ export function ProductionPlanModal({
                           fontSize={7}
                           fill="#64748b"
                         >
-                          {j + 1}'
+                          {j + 1}&apos;
                         </text>
                       )}
                     </g>
@@ -726,17 +852,17 @@ export function ProductionPlanModal({
                       fontWeight="bold"
                       fill="#b45309"
                     >
-                      CAMPANA {hoodSpec.ft} FT (ELEVADA)
+                      CAMPANA {fmtFtIn(hoodSpec.ft)} (ELEVADA)
                     </text>
                   </g>
                 )}
 
                 <text
-                  x={padLeft - 46}
+                  x={padLeft - 74}
                   y={padTop + boxH / 2}
                   textAnchor="middle"
                   fontSize={8.5}
-                  transform={`rotate(-90 ${padLeft - 46} ${padTop + boxH / 2})`}
+                  transform={`rotate(-90 ${padLeft - 74} ${padTop + boxH / 2})`}
                 >
                   {door.wall === "left" ? "PUERTA 36\" — ABRE HACIA AFUERA" : "PARED IZQ"}
                 </text>
@@ -803,7 +929,7 @@ export function ProductionPlanModal({
                             fontSize={7}
                             fill="#475569"
                           >
-                            {Math.round(it.w * 12)}"
+                            {fmtFtIn(it.w)}
                           </text>
                         </>
                       )}
@@ -825,12 +951,46 @@ export function ProductionPlanModal({
                       />
                       <text
                         x={wx + ww / 2}
-                        y={padTop + boxH + 34}
+                        y={padTop + boxH + 46}
                         textAnchor="middle"
                         fontSize={8.5}
                         fontWeight="bold"
                       >
-                        VENTANA {idx + 1} · {Math.round(win.widthFt * 12)}"
+                        VENTANA {idx + 1} · {fmtFtIn(win.widthFt)}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* Cotas inferiores (ventanas y huecos por fuera) */}
+                {bottomDims.map((seg, idx) => {
+                  const x1 = padLeft + seg.start * scaleX;
+                  const x2 = padLeft + seg.end * scaleX;
+                  const mid = (x1 + x2) / 2;
+                  const isWin = seg.kind === "win";
+                  return (
+                    <g key={`bdim-${idx}`}>
+                      <line x1={x1} y1={padTop + boxH} x2={x1} y2={padTop + boxH + 30} stroke="#dc2626" strokeWidth={0.7} strokeDasharray="2 2" />
+                      <line x1={x2} y1={padTop + boxH} x2={x2} y2={padTop + boxH + 30} stroke="#dc2626" strokeWidth={0.7} strokeDasharray="2 2" />
+                      <line
+                        x1={x1}
+                        y1={padTop + boxH + 24}
+                        x2={x2}
+                        y2={padTop + boxH + 24}
+                        stroke={isWin ? "#16a34a" : "#0284c7"}
+                        strokeWidth={1.2}
+                        strokeDasharray={isWin ? undefined : "3 2"}
+                      />
+                      <rect x={mid - 26} y={padTop + boxH + 13} width={52} height={13} fill="#fff" />
+                      <text
+                        x={mid}
+                        y={padTop + boxH + 22}
+                        textAnchor="middle"
+                        fontSize={8}
+                        fontWeight="bold"
+                        fill={isWin ? "#15803d" : "#0369a1"}
+                      >
+                        {fmtFtIn(seg.end - seg.start)}
                       </text>
                     </g>
                   );
@@ -923,12 +1083,12 @@ export function ProductionPlanModal({
 
                 <text
                   x={padLeft + boxW / 2}
-                  y={padTop + boxH + 62}
+                  y={padTop + boxH + 74}
                   textAnchor="middle"
                   fontSize={10}
                   fontWeight="bold"
                 >
-                  TOTAL {lengthFt}'-0" ({lengthFt * 12}")
+                  TOTAL {fmtFtIn(lengthFt)} ({lengthFt * 12}&quot;)
                 </text>
 
                 <g transform={`translate(${svgW - 166}, ${svgH - 46})`}>
