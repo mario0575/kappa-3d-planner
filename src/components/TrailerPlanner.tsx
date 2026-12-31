@@ -442,7 +442,7 @@ function alignRowToAisle(list: Equipment[]): Equipment[] {
 
   const maxTopH = topRow.length ? Math.min(3.4, Math.max(...topRow.map((i) => i.h))) : 0;
   const maxBottomH = bottomRow.length
-    ? Math.min(3.0, Math.max(...bottomRow.map((i) => i.h)))
+    ? Math.min(3.2, Math.max(...bottomRow.map((i) => i.h)))
     : 0;
 
   const aligned = list.map((item) => {
@@ -458,11 +458,11 @@ function alignRowToAisle(list: Equipment[]): Equipment[] {
       return { ...item, y: targetY, rotation: 0 };
     }
 
-    const maxBottomY = TRAILER_WIDTH - SERVING_COUNTER_DEPTH_FT - item.h;
+    const wallBottomY = Number((TRAILER_WIDTH - item.h).toFixed(2));
     const targetY = clamp(
       Number((TRAILER_WIDTH - maxBottomH).toFixed(2)),
-      Math.min(maxBottomY, TRAILER_WIDTH * 0.52),
-      Math.max(0, maxBottomY),
+      TRAILER_WIDTH * 0.5,
+      wallBottomY,
     );
     return { ...item, y: targetY, rotation: 180 };
   });
