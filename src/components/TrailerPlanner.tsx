@@ -434,32 +434,48 @@ function findNextInteriorSlot(
 }
 
 function alignRowToAisle(list: Equipment[]): Equipment[] {
-  const topRow = list.filter(
-    (i) => i.placement !== "wall" && i.placement !== "exterior" && i.y < 2.2,
-  );
-  const bottomRow = list.filter(
-    (i) =>
-      i.placement !== "wall" &&
-      i.placement !== "exterior" &&
-      !i.type.startsWith("sink") &&
-      i.y + i.h > TRAILER_WIDTH - 2.2,
-  );
+  const isInterior = (i: Equipment) =>
+    i.placement !== "wall" && i.placement !== "exterior" && !i.type.startsWith("sink");
 
-  const topAisleY = topRow.length ? Math.max(...topRow.map((i) => i.h)) : 0;
-  const bottomAisleY = bottomRow.length
-    ? TRAILER_WIDTH - Math.max(...bottomRow.map((i) => i.h))
-    : TRAILER_WIDTH;
+  const topRow = list.filter((i) => isInterior(i) && i.y + i.h / 2 < TRAILER_WIDTH / 2);
+  const bottomRow = list.filter((i) => isInterior(i) && i.y + i.h / 2 >= TRAILER_WIDTH / 2);
 
-  return list.map((item) => {
-    if (item.placement === "wall" || item.placement === "exterior") return item;
-    if (item.type.startsWith("sink")) return item;
-    if (item.y < 2.2) {
-      return { ...item, y: Number((topAisleY - item.h).toFixed(2)) };
+  const maxTopH = topRow.length ? Math.min(3.4, Math.max(...topRow.map((i) => i.h))) : 0;
+  const maxBottomH = bottomRow.length
+    ? Math.min(3.0, Math.max(...bottomRow.map((i) => i.h)))
+    : 0;
+
+  const aligned = list.map((item) => {
+    if (!isInterior(item)) return item;
+
+    const isTop = item.y + item.h / 2 < TRAILER_WIDTH / 2;
+    if (isTop) {
+      const targetY = clamp(
+        Number((maxTopH - item.h).toFixed(2)),
+        0,
+        Math.max(0, TRAILER_WIDTH - item.h - 2.2),
+      );
+      return { ...item, y: targetY, rotation: 0 };
     }
-    if (item.y + item.h > TRAILER_WIDTH - 2.2) {
-      return { ...item, y: Number(bottomAisleY.toFixed(2)) };
-    }
-    return item;
+
+    const maxBottomY = TRAILER_WIDTH - SERVING_COUNTER_DEPTH_FT - item.h;
+    const targetY = clamp(
+      Number((TRAILER_WIDTH - maxBottomH).toFixed(2)),
+      Math.min(maxBottomY, TRAILER_WIDTH * 0.52),
+      Math.max(0, maxBottomY),
+    );
+    return { ...item, y: targetY, rotation: 180 };
+  });
+
+  return aligned.map((candidate, idx) => {
+    const orig = list[idx];
+    const collides = aligned.some(
+      (other, oIdx) =>
+        oIdx !== idx &&
+        isInterior(other) &&
+        overlaps(candidate, other, -0.02),
+    );
+    return collides ? orig : candidate;
   });
 }
 
@@ -575,7 +591,7 @@ export function TrailerPlanner() {
       .catch((err) => {
         if (cancelled) return;
         setShared3DError(
-          err instanceof Error ? err.message : "No se pudo cargar la vista 3D compartida."
+          err instanceof Error ? err.message : "No se pudo cargar la vista 3D compartida.",
         );
       })
       .finally(() => {
@@ -929,7 +945,7 @@ export function TrailerPlanner() {
       setCopiedShare3D(false);
     } catch (err) {
       setShared3DError(
-        err instanceof Error ? err.message : "No se pudo guardar el enlace 3D en Supabase."
+        err instanceof Error ? err.message : "No se pudo guardar el enlace 3D en Supabase.",
       );
     } finally {
       setIsSavingShare3D(false);
