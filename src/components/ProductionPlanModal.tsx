@@ -102,8 +102,8 @@ export function ProductionPlanModal({
     if (tallOnWheel) {
       list.push(
         lang === "es"
-          ? "Revisar equipo sobre zona de polvera/ejes: validar altura libre final."
-          : "Check equipment near wheel well zone: confirm final clearance.",
+          ? "Equipo sobre zona de polvera/ejes: validar altura libre final en taller."
+          : "Equipment near wheel well zone: confirm final clearance.",
       );
     }
     return list;
@@ -113,13 +113,13 @@ export function ProductionPlanModal({
 
   const scaleX = 46;
   const scaleY = 38;
-  const tongueW = 130;
-  const padLeft = 78;
-  const padTop = 58;
+  const tongueW = 135;
+  const padLeft = 82;
+  const padTop = 64;
   const boxW = lengthFt * scaleX;
   const boxH = widthFt * scaleY;
   const svgW = padLeft + boxW + tongueW + 24;
-  const svgH = padTop + boxH + 74;
+  const svgH = padTop + boxH + 78;
 
   const sinkX = sinkItem ? padLeft + sinkItem.x * scaleX : padLeft + boxW - 76;
   const sinkY = sinkItem ? padTop + sinkItem.y * scaleY : padTop + 16;
@@ -244,29 +244,53 @@ export function ProductionPlanModal({
     };
   }
 
+  const wallLabel = (it: Equipment) => {
+    if (it.placement === "exterior") return "EXTERIOR";
+    if (it.y < 2.2) return "LATERAL";
+    if (it.y + it.h > widthFt - 2.2) return "SERVICIO";
+    return "FRENTE";
+  };
+
   const outletLabel = (o: OutletMark) => {
     if (o.zone === "sink") {
-      return o.edge === "left"
-        ? lang === "es"
-          ? "Sink Pared Izq"
-          : "Sink Left Wall"
-        : lang === "es"
-          ? "Sink Pared Der"
-          : "Sink Right Wall";
+      return o.edge === "left" ? "SINK IZQ" : "SINK DER";
     }
-    const prefix = o.zone === "exterior" ? "Ext. " : "";
-    if (o.edge === "top") return `${prefix}${lang === "es" ? "Lateral" : "Side"}`;
-    if (o.edge === "bottom") return `${prefix}${lang === "es" ? "Servicio" : "Service"}`;
-    if (o.edge === "left") return `${prefix}${lang === "es" ? "Trasera" : "Rear"}`;
-    return `${prefix}${lang === "es" ? "Frente/Sink" : "Front/Sink"}`;
+    const prefix = o.zone === "exterior" ? "EXT. " : "";
+    if (o.edge === "top") return `${prefix}LATERAL`;
+    if (o.edge === "bottom") return `${prefix}SERVICIO`;
+    if (o.edge === "left") return `${prefix}TRASERA`;
+    return `${prefix}FRENTE`;
   };
 
   const gfciCount = outlets.filter((o) => o.kind === "GFCI").length;
   const regularCount = outlets.filter((o) => o.kind === "Regular").length;
-  const interiorOutletCount = outlets.filter((o) => o.zone === "interior").length;
-  const exteriorOutletCount = outlets.filter((o) => o.zone === "exterior").length;
-  const sinkOutletCount = outlets.filter((o) => o.zone === "sink").length;
   const todayStr = new Date().toLocaleDateString("es-MX");
+
+  const tableRows = useMemo(() => {
+    const base = interiorItems.map((it, idx) => ({
+      code: String(idx + 1),
+      name: it.name,
+      qty: 1,
+      lengthIn: `${Math.round(it.w * 12)}"`,
+      wall: wallLabel(it),
+      mount: it.placement.toUpperCase(),
+    }));
+    if (hoodFt > 0) {
+      base.push({
+        code: "C",
+        name: "CAMPANA",
+        qty: 1,
+        lengthIn: `${hoodFt} FT`,
+        wall: "LATERAL",
+        mount: "ELEVADO",
+      });
+    }
+    return base;
+  }, [interiorItems, hoodFt, widthFt]);
+
+  const half = Math.ceil(tableRows.length / 2);
+  const leftRows = tableRows.slice(0, half);
+  const rightRows = tableRows.slice(half);
 
   const content = (
     <div
@@ -314,23 +338,17 @@ export function ProductionPlanModal({
           #production-plan-print-sheet {
             width: 100% !important;
             max-width: none !important;
-            border: 0 !important;
+            border: 1.5px solid #0f172a !important;
             box-shadow: none !important;
-            padding: 0 !important;
+            padding: 8px 10px !important;
             margin: 0 !important;
-            zoom: 0.76;
+            zoom: 0.72;
             break-inside: avoid !important;
             page-break-inside: avoid !important;
           }
           #production-plan-print-sheet svg {
-            max-height: 360px !important;
+            max-height: 350px !important;
             width: 100% !important;
-          }
-          #production-plan-print-sheet table th,
-          #production-plan-print-sheet table td {
-            padding: 2px 6px !important;
-            font-size: 9px !important;
-            line-height: 1.15 !important;
           }
         }
       `}</style>
@@ -342,13 +360,10 @@ export function ProductionPlanModal({
           </span>
           <span className="mx-2 text-zinc-600">·</span>
           <strong className="text-white">
-            {clientName || "Cliente"} · {widthFt} × {lengthFt} ft
+            {savedNotice ? "Guardado" : "Borrador (sin guardar)"} · {clientName || "Cliente"} · {widthFt} × {lengthFt} ft
           </strong>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded bg-zinc-800 px-2 py-1 text-[10px] font-bold text-zinc-300">
-            {savedNotice ? "GUARDADO" : "BORRADOR"}
-          </span>
           <div className="flex rounded border border-zinc-700 bg-zinc-950 p-0.5 text-[11px] font-black">
             <button
               type="button"
@@ -392,7 +407,7 @@ export function ProductionPlanModal({
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[285px_1fr]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[275px_1fr]">
         <aside className="space-y-4 overflow-y-auto border-r border-zinc-800 bg-[#0f1116] p-4 text-xs">
           <div>
             <p className="text-[10px] font-black tracking-widest text-zinc-400">
@@ -439,7 +454,7 @@ export function ProductionPlanModal({
             </div>
 
             <p className="mt-1.5 text-[11px] text-zinc-400">
-              Toca o haz clic adentro para interior, afuera para exterior, o en el recuadro rojo del sink. Toca un contacto para quitarlo.
+              Haz clic o toca una orilla del trailer para poner un contacto ({outletMode}). Toca un contacto para quitarlo.
             </p>
 
             {outlets.length > 0 && (
@@ -462,7 +477,6 @@ export function ProductionPlanModal({
                       type="button"
                       onClick={() => removeOutlet(o.id)}
                       className="rounded px-1 text-zinc-400 hover:bg-red-600 hover:text-white"
-                      title="Quitar contacto"
                     >
                       ×
                     </button>
@@ -492,6 +506,9 @@ export function ProductionPlanModal({
                 </button>
               ))}
             </div>
+            <p className="mt-1 text-[10px] text-zinc-500">
+              Por defecto: {lengthFt >= 24 ? 3 : 2} ejes para {lengthFt} ft
+            </p>
           </div>
 
           <div>
@@ -502,7 +519,6 @@ export function ProductionPlanModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={5}
-              placeholder="Indicaciones especiales para taller..."
               className="mt-1.5 w-full rounded border border-zinc-700 bg-zinc-950 p-2 text-xs text-white"
             />
           </div>
@@ -511,63 +527,89 @@ export function ProductionPlanModal({
         <main className="overflow-auto bg-zinc-900 p-4">
           <div
             id="production-plan-print-sheet"
-            className="mx-auto max-w-[1060px] border border-zinc-400 bg-white p-5 text-black shadow-xl"
+            className="mx-auto max-w-[1060px] border-2 border-slate-900 bg-white p-4 text-black shadow-xl"
           >
-            <div className="flex flex-wrap items-start justify-between border-b-2 border-black pb-2">
+            {/* Encabezado estilo CAD */}
+            <div className="flex flex-wrap items-start justify-between border-b-2 border-slate-900 pb-1.5">
               <div>
-                <p className="font-mono text-[10px] font-bold tracking-widest text-zinc-600">
+                <p className="font-mono text-[9.5px] font-bold tracking-[0.18em] text-slate-600">
                   KAPPA FOOD TRAILERS · MANUFACTURING WORKSHOP
                 </p>
-                <h2 className="text-xl font-black tracking-tight">
+                <h2 className="text-lg font-black tracking-tight text-slate-950">
                   {lang === "es"
                     ? "PLANO DE PRODUCCIÓN — VISTA EN PLANTA"
                     : "PRODUCTION PLAN — TOP VIEW"}
                 </h2>
               </div>
-              <div className="text-right font-mono text-[10px] leading-snug">
+              <div className="text-right font-mono text-[9.5px] leading-tight text-slate-800">
                 <div>
                   {widthFt} × {lengthFt} FT · {lengthFt}FT ENCLOSED{" "}
                   {trailerKind === "snow_cone" ? "SNOWCONE" : "KITCHEN READY"}
                 </div>
                 <div>UNIDADES: PULGADAS (") · REJILLA 1 FT</div>
-                <div>
-                  DESTINO: {stateName.toUpperCase()} ({stateCode})
-                </div>
+                <div>DESTINO: {stateName.toUpperCase()}</div>
               </div>
             </div>
 
             {warnings.length > 0 && (
-              <div className="mt-2 space-y-1 border border-zinc-800 bg-zinc-50 px-3 py-1.5 font-mono text-[10px]">
+              <div className="mt-1.5 space-y-0.5 border border-slate-800 bg-slate-50 px-2.5 py-1 font-mono text-[9.5px] text-slate-900">
                 {warnings.map((w, idx) => (
                   <div key={idx}>▲ ATENCIÓN: {w}</div>
                 ))}
               </div>
             )}
 
-            <div className="mt-2.5 overflow-x-auto">
+            {/* Plano en planta */}
+            <div className="mt-2 overflow-x-auto">
               <svg
                 ref={svgRef}
                 onClick={handlePlanClick}
                 viewBox={`0 0 ${svgW} ${svgH}`}
                 className="w-full min-w-[780px] cursor-crosshair touch-manipulation select-none font-mono"
               >
+                <text
+                  x={padLeft + boxW / 2}
+                  y={14}
+                  textAnchor="middle"
+                  fontSize={8.5}
+                  fill="#334155"
+                >
+                  LÍNEA INTERIOR {Math.round((lengthFt - 1.5) * 12)}"
+                </text>
                 {hoodFt > 0 && (
-                  <text
-                    x={padLeft + boxW / 2}
-                    y={16}
-                    textAnchor="middle"
-                    fontSize={10}
-                    fontWeight="bold"
-                  >
-                    CAMPANA {hoodFt} FT · LÍNEA INTERIOR {lengthFt * 12}"
-                  </text>
+                  <g>
+                    <line
+                      x1={padLeft + 18}
+                      y1={24}
+                      x2={padLeft + boxW - 18}
+                      y2={24}
+                      stroke="#0f172a"
+                      strokeWidth={1.2}
+                    />
+                    <rect
+                      x={padLeft + boxW / 2 - 48}
+                      y={16}
+                      width={96}
+                      height={14}
+                      fill="#fff"
+                    />
+                    <text
+                      x={padLeft + boxW / 2}
+                      y={26}
+                      textAnchor="middle"
+                      fontSize={9}
+                      fontWeight="bold"
+                    >
+                      CAMPANA {hoodFt} FT
+                    </text>
+                  </g>
                 )}
 
                 <rect
-                  x={padLeft - 22}
-                  y={padTop - 22}
-                  width={boxW + 44}
-                  height={boxH + 44}
+                  x={padLeft - 18}
+                  y={padTop - 18}
+                  width={boxW + 36}
+                  height={boxH + 36}
                   fill="#f8fafc"
                   stroke="#cbd5e1"
                   strokeDasharray="4 4"
@@ -588,30 +630,42 @@ export function ProductionPlanModal({
                   y={sinkY}
                   width={sinkW}
                   height={sinkH}
-                  fill="rgba(220, 38, 38, 0.06)"
+                  fill="rgba(220, 38, 38, 0.05)"
                   stroke="#dc2626"
-                  strokeWidth={1.6}
+                  strokeWidth={1.4}
                   strokeDasharray="4 3"
                 />
 
                 {Array.from({ length: lengthFt + 1 }, (_, i) => (
-                  <line
-                    key={`gx-${i}`}
-                    x1={padLeft + i * scaleX}
-                    y1={padTop}
-                    x2={padLeft + i * scaleX}
-                    y2={padTop + boxH}
-                    stroke="#e2e8f0"
-                    strokeWidth={0.7}
-                  />
+                  <g key={`gx-${i}`}>
+                    <line
+                      x1={padLeft + i * scaleX}
+                      y1={padTop}
+                      x2={padLeft + i * scaleX}
+                      y2={padTop + boxH}
+                      stroke="#e2e8f0"
+                      strokeWidth={0.65}
+                    />
+                    {i < lengthFt && (
+                      <text
+                        x={padLeft + (i + 0.5) * scaleX}
+                        y={padTop - 4}
+                        textAnchor="middle"
+                        fontSize={7.5}
+                        fill="#64748b"
+                      >
+                        {i + 1}
+                      </text>
+                    )}
+                  </g>
                 ))}
 
                 <text
-                  x={padLeft - 48}
+                  x={padLeft - 46}
                   y={padTop + boxH / 2}
                   textAnchor="middle"
-                  fontSize={9}
-                  transform={`rotate(-90 ${padLeft - 48} ${padTop + boxH / 2})`}
+                  fontSize={8.5}
+                  transform={`rotate(-90 ${padLeft - 46} ${padTop + boxH / 2})`}
                 >
                   {door.wall === "left" ? "PUERTA 36\" — ABRE HACIA AFUERA" : "PARED IZQ"}
                 </text>
@@ -645,12 +699,12 @@ export function ProductionPlanModal({
                       </text>
                       <text
                         x={x + w / 2}
-                        y={y + h / 2 + 3}
+                        y={y + h / 2 + 2}
                         textAnchor="middle"
-                        fontSize={7.5}
+                        fontSize={7.2}
                         fill="#0f172a"
                       >
-                        {it.name.slice(0, 18)}
+                        {it.name.slice(0, 16)}
                       </text>
                       <text
                         x={x + w / 2}
@@ -679,7 +733,7 @@ export function ProductionPlanModal({
                       />
                       <text
                         x={wx + ww / 2}
-                        y={padTop + boxH + 36}
+                        y={padTop + boxH + 34}
                         textAnchor="middle"
                         fontSize={8.5}
                         fontWeight="bold"
@@ -691,25 +745,23 @@ export function ProductionPlanModal({
                 })}
 
                 {emergencyWindow?.enabled && (
-                  <g>
-                    <rect
-                      x={
-                        emergencyWindow.wall === "right"
-                          ? padLeft + boxW - 4
-                          : padLeft + emergencyWindow.offsetFt * scaleX
-                      }
-                      y={
-                        emergencyWindow.wall === "back"
-                          ? padTop - 4
-                          : emergencyWindow.wall === "front"
-                            ? padTop + boxH - 4
-                            : padTop + emergencyWindow.offsetFt * scaleY
-                      }
-                      width={emergencyWindow.wall === "right" ? 8 : emergencyWindow.widthFt * scaleX}
-                      height={emergencyWindow.wall === "right" ? emergencyWindow.widthFt * scaleY : 8}
-                      fill="#dc2626"
-                    />
-                  </g>
+                  <rect
+                    x={
+                      emergencyWindow.wall === "right"
+                        ? padLeft + boxW - 4
+                        : padLeft + emergencyWindow.offsetFt * scaleX
+                    }
+                    y={
+                      emergencyWindow.wall === "back"
+                        ? padTop - 4
+                        : emergencyWindow.wall === "front"
+                          ? padTop + boxH - 4
+                          : padTop + emergencyWindow.offsetFt * scaleY
+                    }
+                    width={emergencyWindow.wall === "right" ? 8 : emergencyWindow.widthFt * scaleX}
+                    height={emergencyWindow.wall === "right" ? emergencyWindow.widthFt * scaleY : 8}
+                    fill="#dc2626"
+                  />
                 )}
 
                 {outlets.map((o, idx) => {
@@ -746,7 +798,7 @@ export function ProductionPlanModal({
                   strokeWidth={2}
                 />
                 <text
-                  x={padLeft + boxW + tongueW * 0.52}
+                  x={padLeft + boxW + tongueW * 0.55}
                   y={padTop + boxH * 0.5 + 3}
                   textAnchor="middle"
                   fontSize={8.5}
@@ -758,9 +810,9 @@ export function ProductionPlanModal({
                 {exteriorItems.map((ext) => (
                   <g key={ext.id}>
                     <rect
-                      x={padLeft + boxW + 12}
+                      x={padLeft + boxW + 10}
                       y={padTop + (ext.y / widthFt) * boxH}
-                      width={62}
+                      width={66}
                       height={22}
                       fill="#e2e8f0"
                       stroke="#0f172a"
@@ -772,7 +824,7 @@ export function ProductionPlanModal({
                       fontSize={7.5}
                       fontWeight="bold"
                     >
-                      {ext.modelKey === "tanque_lp" ? "LP GAS" : "GEN 12KW"}
+                      {ext.modelKey === "tanque_lp" ? "JAULA DE GAS" : "GENERADOR"}
                     </text>
                   </g>
                 ))}
@@ -786,43 +838,57 @@ export function ProductionPlanModal({
                 >
                   TOTAL {lengthFt}'-0" ({lengthFt * 12}")
                 </text>
+
+                {/* Recuadro de Tanques de Agua */}
+                <g transform={`translate(${svgW - 166}, ${svgH - 46})`}>
+                  <rect width={154} height={40} fill="#fff" stroke="#0f172a" strokeWidth={1.2} />
+                  <text x={6} y={13} fontSize={7.5} fontWeight="bold">TANQUES DE AGUA</text>
+                  <text x={6} y={24} fontSize={7}>AGUA LIMPIA: 30 GAL</text>
+                  <text x={6} y={34} fontSize={7}>AGUA SUCIA: 40 GAL</text>
+                </g>
               </svg>
             </div>
 
-            <div className="mt-2 flex flex-wrap items-center gap-4 border-t border-zinc-300 pt-1.5 font-mono text-[10px]">
+            {/* Leyenda */}
+            <div className="mt-1.5 flex flex-wrap items-center gap-4 border-t border-slate-400 pt-1 font-mono text-[9px]">
               <span>● CONTACTO GFCI ({gfciCount})</span>
-              <span>● CONTACTO REGULAR ({regularCount})</span>
-              <span>INT: {interiorOutletCount} · EXT: {exteriorOutletCount} · SINK: {sinkOutletCount}</span>
-              <span>□ CAMPANA {hoodFt} FT</span>
-              <span>EJES: {axles}</span>
-              <span>PAGO: {paymentMode === "rent2own" ? "RENT2OWN" : "CONTADO"}</span>
+              <span>◐ CONTACTO REGULAR ({regularCount})</span>
+              <span>⬓ ELEVADO (GABINETE / REPISA)</span>
+              <span>□ CAMPANA</span>
             </div>
 
-            <div className="mt-2 grid grid-cols-1 gap-2.5 md:grid-cols-[1.4fr_1fr]">
-              <div className="border border-zinc-400">
-                <table className="w-full border-collapse font-mono text-[10px]">
-                  <thead>
-                    <tr className="border-b border-zinc-400 bg-zinc-100 text-left">
-                      <th className="p-1.5">#</th>
-                      <th className="p-1.5">EQUIPO</th>
-                      <th className="p-1.5">CANT</th>
-                      <th className="p-1.5">LARGO</th>
-                      <th className="p-1.5">MONTAJE</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {interiorItems.map((it, idx) => (
-                      <tr key={it.id} className="border-b border-zinc-200">
-                        <td className="p-1.5 font-bold">{idx + 1}</td>
-                        <td className="p-1.5">{it.name}</td>
-                        <td className="p-1.5">1</td>
-                        <td className="p-1.5">{Math.round(it.w * 12)}"</td>
-                        <td className="p-1.5 uppercase">{it.placement}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <div className="p-1.5 font-mono text-[9.5px] text-zinc-700">
+            {/* Tablas 2 columnas + Cajetín Kappa */}
+            <div className="mt-1.5 grid grid-cols-1 gap-2 lg:grid-cols-[1.55fr_1fr]">
+              <div className="flex flex-col justify-between border border-slate-800">
+                <div className="grid grid-cols-2 divide-x divide-slate-300">
+                  {[leftRows, rightRows].map((group, gIdx) => (
+                    <table key={gIdx} className="w-full border-collapse font-mono text-[8.5px]">
+                      <thead>
+                        <tr className="border-b border-slate-400 bg-slate-100 text-left">
+                          <th className="px-1 py-0.5">#</th>
+                          <th className="px-1 py-0.5">EQUIPO</th>
+                          <th className="px-1 py-0.5">CANT</th>
+                          <th className="px-1 py-0.5">LARGO</th>
+                          <th className="px-1 py-0.5">PARED</th>
+                          <th className="px-1 py-0.5">MONTAJE</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.map((r) => (
+                          <tr key={`${gIdx}-${r.code}-${r.name}`} className="border-b border-slate-200">
+                            <td className="px-1 py-0.5 font-bold">{r.code}</td>
+                            <td className="px-1 py-0.5">{r.name}</td>
+                            <td className="px-1 py-0.5">{r.qty}</td>
+                            <td className="px-1 py-0.5">{r.lengthIn}</td>
+                            <td className="px-1 py-0.5">{r.wall}</td>
+                            <td className="px-1 py-0.5">{r.mount}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  ))}
+                </div>
+                <div className="border-t border-slate-300 px-2 py-1 font-mono text-[8.5px] text-slate-700">
                   <div>
                     CONTACTOS:{" "}
                     {outlets.length
@@ -834,46 +900,63 @@ export function ProductionPlanModal({
                           .join(" · ")
                       : "—"}
                   </div>
-                  <div className="mt-0.5">
+                  <div>
                     SIN HUELLA EN PISO:{" "}
                     {noFootprintItems.length
-                      ? noFootprintItems.map((i) => i.name).join(" · ")
+                      ? noFootprintItems.map((i) => i.name.toUpperCase()).join(" · ")
                       : "—"}
                   </div>
-                  <div className="mt-0.5">NOTAS: {notes.trim() || "—"}</div>
+                  <div>NOTAS: {notes.trim() || "—"}</div>
                 </div>
               </div>
 
-              <div className="border border-zinc-400 font-mono text-[10px]">
-                <div className="border-b border-zinc-400 bg-zinc-900 px-2.5 py-1 font-black text-white">
-                  KAPPA FOOD TRAILERS
+              <div className="border border-slate-900 font-mono text-[8.5px]">
+                <div className="border-b border-slate-900 bg-slate-900 px-2 py-1 text-white">
+                  <div className="font-black">KAPPA FOOD TRAILERS</div>
+                  <div className="text-[7.5px] text-slate-300">
+                    715 COLLEGE AVENUE, SOUTH HOUSTON TX 77587
+                  </div>
                 </div>
-                <div className="divide-y divide-zinc-200">
-                  <div className="flex justify-between px-2.5 py-1">
-                    <span className="text-zinc-500">CLIENTE</span>
+                <div className="divide-y divide-slate-200">
+                  <div className="flex justify-between px-2 py-0.5">
+                    <span className="text-slate-500">CLIENTE</span>
                     <span className="font-bold">{clientName || "—"}</span>
                   </div>
-                  <div className="flex justify-between px-2.5 py-1">
-                    <span className="text-zinc-500">VENDEDOR</span>
+                  <div className="flex justify-between px-2 py-0.5">
+                    <span className="text-slate-500">VENDEDOR</span>
                     <span>Tony Sanchez</span>
                   </div>
-                  <div className="flex justify-between px-2.5 py-1">
-                    <span className="text-zinc-500">FECHA</span>
+                  <div className="flex justify-between px-2 py-0.5">
+                    <span className="text-slate-500">FOLIO</span>
+                    <span>BORRADOR</span>
+                  </div>
+                  <div className="flex justify-between px-2 py-0.5">
+                    <span className="text-slate-500">FECHA</span>
                     <span>{todayStr}</span>
                   </div>
-                  <div className="flex justify-between px-2.5 py-1">
-                    <span className="text-zinc-500">TAMAÑO</span>
+                  <div className="flex justify-between px-2 py-0.5">
+                    <span className="text-slate-500">TAMAÑO</span>
                     <span>
-                      {widthFt} × {lengthFt} ft
+                      {widthFt} × {lengthFt} ft · {lengthFt}ft Enclosed Kitchen Ready
                     </span>
                   </div>
-                  <div className="flex justify-between px-2.5 py-1">
-                    <span className="text-zinc-500">ESTADO</span>
+                  <div className="flex justify-between px-2 py-0.5">
+                    <span className="text-slate-500">ESTADO</span>
                     <span>{stateName}</span>
                   </div>
-                  <div className="flex justify-between px-2.5 py-1">
-                    <span className="text-zinc-500">TOTAL</span>
-                    <span className="font-bold">{formatMoneyUsd(totalCash)}</span>
+                  <div className="flex justify-between px-2 py-0.5">
+                    <span className="text-slate-500">EJES</span>
+                    <span>{axles}</span>
+                  </div>
+                  <div className="flex justify-between px-2 py-0.5">
+                    <span className="text-slate-500">PAGO / TOTAL</span>
+                    <span className="font-bold">
+                      {paymentMode === "rent2own" ? "Rent2Own" : "Contado"} · {formatMoneyUsd(totalCash)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between bg-slate-100 px-2 py-0.5 font-bold">
+                    <span>PLANO No. KP-PP-BORRADOR · REV 00</span>
+                    <span>HOJA 1 / 1</span>
                   </div>
                 </div>
               </div>
