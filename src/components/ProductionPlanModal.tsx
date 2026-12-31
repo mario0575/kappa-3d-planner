@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type {
   DoorPlacement,
   EmergencyWindowPlacement,
@@ -49,6 +49,7 @@ export function ProductionPlanModal({
   const [notes, setNotes] = useState<string>("");
   const [savedNotice, setSavedNotice] = useState(false);
   const [outlets, setOutlets] = useState<OutletMark[]>([]);
+  const svgRef = useRef<SVGSVGElement>(null);
 
   const widthFt = 8.5;
   const interiorItems = useMemo(
@@ -99,12 +100,58 @@ export function ProductionPlanModal({
 
   if (!open) return null;
 
-  function toggleOutlet(edge: "top" | "bottom" | "left", offsetFt: number) {
+  const scaleX = 46;
+  const scaleY = 38;
+  const tongueW = 130;
+  const padLeft = 78;
+  const padTop = 58;
+  const boxW = lengthFt * scaleX;
+  const boxH = widthFt * scaleY;
+  const svgW = padLeft + boxW + tongueW + 24;
+  const svgH = padTop + boxH + 74;
+
+  function clientToSvgPoint(clientX: number, clientY: number) {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return {
+      x: ((clientX - rect.left) / rect.width) * svgW,
+      y: ((clientY - rect.top) / rect.height) * svgH,
+    };
+  }
+
+  function handlePlanClick(e: React.MouseEvent<SVGSVGElement>) {
+    const pt = clientToSvgPoint(e.clientX, e.clientY);
+    if (!pt) return;
+
+    let edge: OutletMark["edge"] | null = null;
+    let offsetFt = 0;
+
+    const nearTop = pt.y >= padTop - 26 && pt.y <= padTop + 16 && pt.x >= padLeft - 8 && pt.x <= padLeft + boxW + 8;
+    const nearBottom = pt.y >= padTop + boxH - 16 && pt.y <= padTop + boxH + 40 && pt.x >= padLeft - 8 && pt.x <= padLeft + boxW + 8;
+    const nearLeft = pt.x >= padLeft - 36 && pt.x <= padLeft + 16 && pt.y >= padTop - 8 && pt.y <= padTop + boxH + 8;
+
+    if (nearTop) {
+      edge = "top";
+      offsetFt = Math.max(0.25, Math.min(lengthFt - 0.25, Number(((pt.x - padLeft) / scaleX).toFixed(2))));
+    } else if (nearBottom) {
+      edge = "bottom";
+      offsetFt = Math.max(0.25, Math.min(lengthFt - 0.25, Number(((pt.x - padLeft) / scaleX).toFixed(2))));
+    } else if (nearLeft) {
+      edge = "left";
+      offsetFt = Math.max(0.25, Math.min(widthFt - 0.25, Number(((pt.y - padTop) / scaleY).toFixed(2))));
+    }
+
+    if (!edge) return;
+
     setOutlets((prev) => {
-      const exists = prev.find(
-        (o) => o.edge === edge && Math.abs(o.offsetFt - offsetFt) < 0.75,
+      const existingIdx = prev.findIndex(
+        (o) => o.edge === edge && Math.abs(o.offsetFt - offsetFt) <= 0.75,
       );
-      if (exists) return prev.filter((o) => o.id !== exists.id);
+      if (existingIdx !== -1) {
+        return prev.filter((_, idx) => idx !== existingIdx);
+      }
       return [
         ...prev,
         {
@@ -117,19 +164,19 @@ export function ProductionPlanModal({
     });
   }
 
+  function removeOutlet(id: string) {
+    setOutlets((prev) => prev.filter((o) => o.id !== id));
+  }
+
   const gfciCount = outlets.filter((o) => o.kind === "GFCI").length;
   const regularCount = outlets.filter((o) => o.kind === "Regular").length;
   const todayStr = new Date().toLocaleDateString("es-MX");
 
-  const scaleX = 46;
-  const scaleY = 38;
-  const tongueW = 130;
-  const padLeft = 78;
-  const padTop = 58;
-  const boxW = lengthFt * scaleX;
-  const boxH = widthFt * scaleY;
-  const svgW = padLeft + boxW + tongueW + 24;
-  const svgH = padTop + boxH + 74;
+  const edgeLabel = (edge: OutletMark["edge"]) => {
+    if (edge === "top") return lang === "es" ? "Lateral" : "Side";
+    if (edge === "bottom") return lang === "es" ? "Servicio" : "Service";
+    return lang === "es" ? "Trasera" : "Rear";
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[#0a0b0e] text-zinc-100 print:static print:bg-white print:text-black">
@@ -190,7 +237,7 @@ export function ProductionPlanModal({
         </div>
       </header>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[270px_1fr] print:block">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[275px_1fr] print:block">
         <aside className="space-y-4 overflow-y-auto border-r border-zinc-800 bg-[#0f1116] p-4 text-xs print:hidden">
           <div>
             <p className="text-[10px] font-black tracking-widest text-zinc-400">
@@ -213,8 +260,37 @@ export function ProductionPlanModal({
               ))}
             </div>
             <p className="mt-1.5 text-[11px] text-zinc-400">
-              Haz clic sobre una orilla del trailer en el plano para colocar o quitar un contacto.
+              Haz clic o toca sobre una orilla del trailer en el plano para colocar un contacto ({outletMode}). Toca un contacto para quitarlo.
             </p>
+
+            {outlets.length > 0 && (
+              <div className="mt-2.5 space-y-1.5">
+                {outlets.map((o, idx) => (
+                  <div
+                    key={o.id}
+                    className="flex items-center justify-between rounded border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 font-mono text-[10px]"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span
+                        className={`inline-block h-2 w-2 rounded-full ${
+                          o.kind === "GFCI" ? "bg-red-500" : "bg-sky-500"
+                        }`}
+                      />
+                      <strong>{idx + 1}.</strong> {o.kind} · {edgeLabel(o.edge)} ·{" "}
+                      {Math.round(o.offsetFt * 12)}&quot;
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeOutlet(o.id)}
+                      className="rounded px-1 text-zinc-400 hover:bg-red-600 hover:text-white"
+                      title="Quitar contacto"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>
@@ -275,7 +351,7 @@ export function ProductionPlanModal({
                   {widthFt} × {lengthFt} FT · {lengthFt}FT ENCLOSED{" "}
                   {trailerKind === "snow_cone" ? "SNOWCONE" : "KITCHEN READY"}
                 </div>
-                <div>UNIDADES: PULGADAS (") · REJILLA 1 FT</div>
+                <div>UNIDADES: PULGADAS (&quot;) · REJILLA 1 FT</div>
                 <div>
                   DESTINO: {stateName.toUpperCase()} ({stateCode})
                 </div>
@@ -292,8 +368,10 @@ export function ProductionPlanModal({
 
             <div className="mt-3 overflow-x-auto">
               <svg
+                ref={svgRef}
+                onClick={handlePlanClick}
                 viewBox={`0 0 ${svgW} ${svgH}`}
-                className="w-full min-w-[780px] select-none font-mono"
+                className="w-full min-w-[780px] cursor-crosshair touch-manipulation select-none font-mono"
               >
                 {hoodFt > 0 && (
                   <text
@@ -303,30 +381,37 @@ export function ProductionPlanModal({
                     fontSize={10}
                     fontWeight="bold"
                   >
-                    CAMPANA {hoodFt} FT · LÍNEA INTERIOR {lengthFt * 12}"
+                    CAMPANA {hoodFt} FT · LÍNEA INTERIOR {lengthFt * 12}&quot;
                   </text>
                 )}
 
-                <g
-                  className="cursor-pointer"
-                  onClick={() => toggleOutlet("top", lengthFt * 0.5)}
-                >
-                  <rect
-                    x={padLeft}
-                    y={padTop - 16}
-                    width={boxW}
-                    height={14}
-                    fill="transparent"
-                  />
-                  <line
-                    x1={padLeft}
-                    y1={padTop - 8}
-                    x2={padLeft + boxW}
-                    y2={padTop - 8}
-                    stroke="#94a3b8"
-                    strokeDasharray="4 3"
-                  />
-                </g>
+                <rect
+                  x={padLeft}
+                  y={padTop - 16}
+                  width={boxW}
+                  height={16}
+                  fill="#f8fafc"
+                  stroke="#cbd5e1"
+                  strokeDasharray="3 3"
+                />
+                <rect
+                  x={padLeft - 16}
+                  y={padTop}
+                  width={16}
+                  height={boxH}
+                  fill="#f8fafc"
+                  stroke="#cbd5e1"
+                  strokeDasharray="3 3"
+                />
+                <rect
+                  x={padLeft}
+                  y={padTop + boxH}
+                  width={boxW}
+                  height={24}
+                  fill="#f8fafc"
+                  stroke="#cbd5e1"
+                  strokeDasharray="3 3"
+                />
 
                 <rect
                   x={padLeft}
@@ -403,7 +488,7 @@ export function ProductionPlanModal({
                         fontSize={7}
                         fill="#475569"
                       >
-                        {Math.round(it.w * 12)}"
+                        {Math.round(it.w * 12)}&quot;
                       </text>
                     </g>
                   );
@@ -423,12 +508,12 @@ export function ProductionPlanModal({
                       />
                       <text
                         x={wx + ww / 2}
-                        y={padTop + boxH + 22}
+                        y={padTop + boxH + 36}
                         textAnchor="middle"
                         fontSize={8.5}
                         fontWeight="bold"
                       >
-                        VENTANA {idx + 1} · {Math.round(win.widthFt * 12)}"
+                        VENTANA {idx + 1} · {Math.round(win.widthFt * 12)}&quot;
                       </text>
                     </g>
                   );
@@ -438,11 +523,9 @@ export function ProductionPlanModal({
                   <g>
                     <rect
                       x={
-                        emergencyWindow.wall === "back"
-                          ? padLeft + emergencyWindow.offsetFt * scaleX
-                          : emergencyWindow.wall === "front"
-                            ? padLeft + emergencyWindow.offsetFt * scaleX
-                            : padLeft + boxW - 4
+                        emergencyWindow.wall === "right"
+                          ? padLeft + boxW - 4
+                          : padLeft + emergencyWindow.offsetFt * scaleX
                       }
                       y={
                         emergencyWindow.wall === "back"
@@ -458,40 +541,32 @@ export function ProductionPlanModal({
                   </g>
                 )}
 
-                <g
-                  className="cursor-pointer"
-                  onClick={() => toggleOutlet("bottom", lengthFt * 0.5)}
-                >
-                  <rect
-                    x={padLeft}
-                    y={padTop + boxH + 26}
-                    width={boxW}
-                    height={14}
-                    fill="transparent"
-                  />
-                </g>
-
-                {outlets.map((o) => {
+                {outlets.map((o, idx) => {
                   const ox =
                     o.edge === "left"
-                      ? padLeft
+                      ? padLeft - 8
                       : padLeft + o.offsetFt * scaleX;
                   const oy =
                     o.edge === "top"
-                      ? padTop
+                      ? padTop - 8
                       : o.edge === "bottom"
-                        ? padTop + boxH
-                        : padTop + boxH / 2;
+                        ? padTop + boxH + 8
+                        : padTop + o.offsetFt * scaleY;
+                  const fill = o.kind === "GFCI" ? "#dc2626" : "#2563eb";
                   return (
-                    <circle
-                      key={o.id}
-                      cx={ox}
-                      cy={oy}
-                      r={5.5}
-                      fill={o.kind === "GFCI" ? "#dc2626" : "#2563eb"}
-                      stroke="#fff"
-                      strokeWidth={1.2}
-                    />
+                    <g key={o.id}>
+                      <circle cx={ox} cy={oy} r={8.5} fill={fill} stroke="#fff" strokeWidth={1.5} />
+                      <text
+                        x={ox}
+                        y={oy + 3}
+                        textAnchor="middle"
+                        fontSize={8}
+                        fill="#fff"
+                        fontWeight="bold"
+                      >
+                        {idx + 1}
+                      </text>
+                    </g>
                   );
                 })}
 
@@ -535,19 +610,19 @@ export function ProductionPlanModal({
 
                 <text
                   x={padLeft + boxW / 2}
-                  y={padTop + boxH + 54}
+                  y={padTop + boxH + 62}
                   textAnchor="middle"
                   fontSize={10}
                   fontWeight="bold"
                 >
-                  TOTAL {lengthFt}'-0" ({lengthFt * 12}")
+                  TOTAL {lengthFt}&apos;-0&quot; ({lengthFt * 12}&quot;)
                 </text>
               </svg>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-zinc-300 pt-2 font-mono text-[10px]">
-              <span>● GFCI ({gfciCount})</span>
-              <span>◐ REGULAR ({regularCount})</span>
+              <span>● CONTACTO GFCI ({gfciCount})</span>
+              <span>● CONTACTO REGULAR ({regularCount})</span>
               <span>□ CAMPANA {hoodFt} FT</span>
               <span>EJES: {axles}</span>
               <span>PAGO: {paymentMode === "rent2own" ? "RENT2OWN" : "CONTADO"}</span>
@@ -571,7 +646,7 @@ export function ProductionPlanModal({
                         <td className="p-1.5 font-bold">{idx + 1}</td>
                         <td className="p-1.5">{it.name}</td>
                         <td className="p-1.5">1</td>
-                        <td className="p-1.5">{Math.round(it.w * 12)}"</td>
+                        <td className="p-1.5">{Math.round(it.w * 12)}&quot;</td>
                         <td className="p-1.5 uppercase">{it.placement}</td>
                       </tr>
                     ))}
@@ -579,6 +654,17 @@ export function ProductionPlanModal({
                 </table>
                 <div className="p-2 font-mono text-[9.5px] text-zinc-700">
                   <div>
+                    CONTACTOS:{" "}
+                    {outlets.length
+                      ? outlets
+                          .map(
+                            (o, i) =>
+                              `${i + 1}. ${o.kind} (${edgeLabel(o.edge)} ${Math.round(o.offsetFt * 12)}")`,
+                          )
+                          .join(" · ")
+                      : "—"}
+                  </div>
+                  <div className="mt-0.5">
                     SIN HUELLA EN PISO:{" "}
                     {noFootprintItems.length
                       ? noFootprintItems.map((i) => i.name).join(" · ")
