@@ -87,12 +87,18 @@ export function ProductionPlanModal({
     [interiorItems],
   );
 
-  const hoodFt = useMemo(() => {
-    if (!hotItems.length) return 0;
+  const hoodSpec = useMemo(() => {
+    if (!hotItems.length) return null;
     const minX = Math.min(...hotItems.map((i) => i.x));
     const maxX = Math.max(...hotItems.map((i) => i.x + i.w));
-    return Math.max(4, Math.ceil((maxX - minX + 1) * 2) / 2);
-  }, [hotItems]);
+    const startX = Math.max(0, Number((minX - 0.5).toFixed(2)));
+    const endX = Math.min(lengthFt, Number((maxX + 0.5).toFixed(2)));
+    const ft = Math.max(4, Math.ceil((endX - startX) * 2) / 2);
+    const depthFt = Math.min(3.2, Math.max(2.2, ...hotItems.map((i) => i.h + 0.4)));
+    return { startX, endX, ft, depthFt };
+  }, [hotItems, lengthFt]);
+
+  const hoodFt = hoodSpec?.ft ?? 0;
 
   const warnings = useMemo(() => {
     const list: string[] = [];
@@ -584,31 +590,31 @@ export function ProductionPlanModal({
                 >
                   LÍNEA INTERIOR {Math.round((lengthFt - 1.5) * 12)}"
                 </text>
-                {hoodFt > 0 && (
+                {hoodSpec && (
                   <g>
                     <line
-                      x1={padLeft + 18}
+                      x1={padLeft + hoodSpec.startX * scaleX}
                       y1={24}
-                      x2={padLeft + boxW - 18}
+                      x2={padLeft + hoodSpec.endX * scaleX}
                       y2={24}
                       stroke="#0f172a"
                       strokeWidth={1.2}
                     />
                     <rect
-                      x={padLeft + boxW / 2 - 48}
+                      x={padLeft + ((hoodSpec.startX + hoodSpec.endX) / 2) * scaleX - 52}
                       y={16}
-                      width={96}
+                      width={104}
                       height={14}
                       fill="#fff"
                     />
                     <text
-                      x={padLeft + boxW / 2}
+                      x={padLeft + ((hoodSpec.startX + hoodSpec.endX) / 2) * scaleX}
                       y={26}
                       textAnchor="middle"
                       fontSize={9}
                       fontWeight="bold"
                     >
-                      CAMPANA {hoodFt} FT
+                      CAMPANA {hoodSpec.ft} FT
                     </text>
                   </g>
                 )}
@@ -670,7 +676,7 @@ export function ProductionPlanModal({
                   </g>
                 ))}
 
-                {/* Cuadrícula vertical de 1 ft (0..8 + 8.5 ft) + etiquetas izquierdas */}
+                {/* Cuadrícula vertical de 1 ft + etiquetas izquierdas */}
                 {Array.from({ length: Math.ceil(widthFt) + 1 }, (_, j) => {
                   const yPos = Math.min(padTop + boxH, padTop + j * scaleY);
                   return (
@@ -698,6 +704,32 @@ export function ProductionPlanModal({
                   );
                 })}
 
+                {/* Proyección de la campana sobre la zona caliente */}
+                {hoodSpec && (
+                  <g className="pointer-events-none">
+                    <rect
+                      x={padLeft + hoodSpec.startX * scaleX}
+                      y={padTop}
+                      width={(hoodSpec.endX - hoodSpec.startX) * scaleX}
+                      height={hoodSpec.depthFt * scaleY}
+                      fill="rgba(245, 158, 11, 0.08)"
+                      stroke="#d97706"
+                      strokeWidth={1.3}
+                      strokeDasharray="5 3"
+                    />
+                    <text
+                      x={padLeft + ((hoodSpec.startX + hoodSpec.endX) / 2) * scaleX}
+                      y={padTop + 11}
+                      textAnchor="middle"
+                      fontSize={7.5}
+                      fontWeight="bold"
+                      fill="#b45309"
+                    >
+                      CAMPANA {hoodSpec.ft} FT (ELEVADA)
+                    </text>
+                  </g>
+                )}
+
                 <text
                   x={padLeft - 46}
                   y={padTop + boxH / 2}
@@ -709,10 +741,15 @@ export function ProductionPlanModal({
                 </text>
 
                 {interiorItems.map((it, idx) => {
-                  const x = padLeft + it.x * scaleX;
-                  const y = padTop + it.y * scaleY;
-                  const w = Math.max(18, it.w * scaleX);
-                  const h = Math.max(18, it.h * scaleY);
+                  const isMinisplit = it.type === "minisplit";
+                  const x = isMinisplit ? padLeft + boxW - 26 : padLeft + it.x * scaleX;
+                  const y = isMinisplit ? padTop + 10 : padTop + it.y * scaleY;
+                  const w = isMinisplit ? 22 : Math.max(18, it.w * scaleX);
+                  const h = isMinisplit ? 46 : Math.max(18, it.h * scaleY);
+                  const shortLabel = isMinisplit
+                    ? "AC"
+                    : it.name.split("(")[0].trim().slice(0, 16);
+
                   return (
                     <g key={it.id}>
                       <rect
@@ -720,39 +757,54 @@ export function ProductionPlanModal({
                         y={y}
                         width={w}
                         height={h}
-                        fill="#f8fafc"
-                        stroke="#0f172a"
+                        fill={isMinisplit ? "#e0f2fe" : "#f8fafc"}
+                        stroke={isMinisplit ? "#0284c7" : "#0f172a"}
                         strokeWidth={1.3}
                       />
-                      <circle cx={x + 10} cy={y + 10} r={8} fill="#0f172a" />
+                      <circle cx={x + 10} cy={y + 10} r={7.5} fill="#0f172a" />
                       <text
                         x={x + 10}
-                        y={y + 13}
+                        y={y + 12.8}
                         textAnchor="middle"
-                        fontSize={8.5}
+                        fontSize={8}
                         fill="#fff"
                         fontWeight="bold"
                       >
                         {idx + 1}
                       </text>
-                      <text
-                        x={x + w / 2}
-                        y={y + h / 2 + 2}
-                        textAnchor="middle"
-                        fontSize={7.2}
-                        fill="#0f172a"
-                      >
-                        {it.name.slice(0, 16)}
-                      </text>
-                      <text
-                        x={x + w / 2}
-                        y={y + h - 4}
-                        textAnchor="middle"
-                        fontSize={7}
-                        fill="#475569"
-                      >
-                        {Math.round(it.w * 12)}"
-                      </text>
+                      {isMinisplit ? (
+                        <text
+                          x={x + w / 2}
+                          y={y + h / 2 + 12}
+                          textAnchor="middle"
+                          fontSize={7}
+                          fill="#0369a1"
+                          fontWeight="bold"
+                        >
+                          AC
+                        </text>
+                      ) : (
+                        <>
+                          <text
+                            x={x + w / 2}
+                            y={y + h / 2 + 2}
+                            textAnchor="middle"
+                            fontSize={7.2}
+                            fill="#0f172a"
+                          >
+                            {shortLabel}
+                          </text>
+                          <text
+                            x={x + w / 2}
+                            y={y + h - 4}
+                            textAnchor="middle"
+                            fontSize={7}
+                            fill="#475569"
+                          >
+                            {Math.round(it.w * 12)}"
+                          </text>
+                        </>
+                      )}
                     </g>
                   );
                 })}
