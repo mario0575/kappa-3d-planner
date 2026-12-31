@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TrailerViewer3D } from "./TrailerViewer3D";
 import { ProductionPlanModal } from "./ProductionPlanModal";
-import { CountyBlueprintModal } from "./CountyBlueprintModal";
 import {
   CASH_EQUIPMENT_USD,
   PaymentMode,
@@ -505,7 +504,6 @@ export function TrailerPlanner() {
   const [savedQuotes, setSavedQuotes] = useState<SavedQuoteRecord[]>([]);
   const [showSavedModal, setShowSavedModal] = useState<boolean>(false);
   const [showProductionPlan, setShowProductionPlan] = useState<boolean>(false);
-  const [showCountyBlueprint, setShowCountyBlueprint] = useState<boolean>(false);
   const [isSavingQuote, setIsSavingQuote] = useState<boolean>(false);
   const [savedQuoteOk, setSavedQuoteOk] = useState<boolean>(false);
 
@@ -2048,20 +2046,13 @@ export function TrailerPlanner() {
             />
           </div>
           {step === 5 && (
-            <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-zinc-800 bg-[#0f1013] px-5 py-3">
+            <div className="shrink-0 border-t border-zinc-800 bg-[#0f1013] px-5 py-3">
               <button
                 type="button"
                 onClick={() => setShowProductionPlan(true)}
-                className="rounded-lg border border-zinc-600 bg-zinc-800 px-3 py-2 text-xs font-extrabold text-white hover:bg-zinc-700"
+                className="w-full rounded-lg border border-zinc-600 bg-zinc-800 px-4 py-2 text-xs font-extrabold text-white hover:bg-zinc-700"
               >
                 Plano producción
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowCountyBlueprint(true)}
-                className="rounded-lg border border-red-600/70 bg-red-600/20 px-3 py-2 text-xs font-extrabold text-red-300 hover:bg-red-600 hover:text-white"
-              >
-                Planos condado (PDF)
               </button>
             </div>
           )}
@@ -2193,17 +2184,6 @@ export function TrailerPlanner() {
         windows={windows}
         door={door}
         emergencyWindow={emergencyWindow}
-      />
-
-      <CountyBlueprintModal
-        open={showCountyBlueprint}
-        onClose={() => setShowCountyBlueprint(false)}
-        clientName={clientName}
-        stateName={quote.stateRule.name}
-        lengthFt={length}
-        items={items}
-        windows={windows}
-        door={door}
       />
     </div>
   );
