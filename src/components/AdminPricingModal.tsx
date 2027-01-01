@@ -1,14 +1,32 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchPricingRows,
   getCurrentOwnerEmail,
   signInOwner,
   signOutOwner,
-  upsertPricingRow,
-  type PricingRow,
+  upsertPricingRowsBatch,
 } from "../lib/pricing-overrides";
+import { CASH_EQUIPMENT_USD } from "../lib/kappa-quote";
+import { CATALOG } from "./TrailerPlanner";
 
 const OWNER_EMAIL = "mariosanchezdelosssantos@gmail.com";
+
+interface PriceItemRow {
+  key: string;
+  label: string;
+  category: string;
+  currentUsd: number;
+}
+
+const BASE_SYSTEM_ITEMS: { key: string; label: string; category: string; defaultUsd: number }[] = [
+  { key: "trailer_12_cash", label: "Traila Base 8.5 x 12 ft (Contado)", category: "Trailas", defaultUsd: 20000 },
+  { key: "trailer_14_cash", label: "Traila Base 8.5 x 14 ft (Contado)", category: "Trailas", defaultUsd: 22000 },
+  { key: "trailer_16_cash", label: "Traila Base 8.5 x 16 ft (Contado)", category: "Trailas", defaultUsd: 24000 },
+  { key: "trailer_18_cash", label: "Traila Base 8.5 x 18 ft (Contado)", category: "Trailas", defaultUsd: 26000 },
+  { key: "trailer_20_cash", label: "Traila Base 8.5 x 20 ft (Contado)", category: "Trailas", defaultUsd: 28000 },
+  { key: "ca_badge_usd", label: "Insignia California / WA (HCD)", category: "Permisos", defaultUsd: 4500 },
+  { key: "fire_supp_usd", label: "Sistema Contra Incendios", category: "Permisos", defaultUsd: 3500 },
+];
 
 export function AdminPricingModal({
   open,
@@ -25,18 +43,14 @@ export function AdminPricingModal({
   const [authError, setAuthError] = useState<string | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
 
-  const [rows, setRows] = useState<PricingRow[]>([]);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [dbOverrides, setDbOverrides] = useState<Record<string, number>>({});
+  const [newPrices, setNewPrices] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
-  const [loadingRows, setLoadingRows] = useState(false);
-  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-
-  const [newKey, setNewKey] = useState("");
-  const [newLabel, setNewLabel] = useState("");
-  const [newCategory, setNewCategory] = useState("equipment");
-  const [newAmount, setNewAmount] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -44,22 +58,87 @@ export function AdminPricingModal({
     setAuthError(null);
     void getCurrentOwnerEmail().then((email) => {
       setOwnerEmail(email);
-      if (email) void loadRows();
+      if (email) void loadPrices();
     });
   }, [open]);
 
-  async function loadRows() {
-    setLoadingRows(true);
+  async function loadPrices() {
+    setLoading(true);
     try {
-      const data = await fetchPricingRows();
-      setRows(data);
-      const nextDrafts: Record<string, string> = {};
-      for (const r of data) nextDrafts[r.key] = String(r.amount_usd);
-      setDrafts(nextDrafts);
+      const rows = await fetchPricingRows();
+      const map: Record<string, number> = {};
+      for (const r of rows) map[r.key] = r.amount_usd;
+      setDbOverrides(map);
+      setNewPrices({});
     } finally {
-      setLoadingRows(false);
+      setLoading(false);
     }
   }
+
+  const allItems = useMemo<PriceItemRow[]>(() => {
+    const seen = new Set<string>();
+    const list: PriceItemRow[] = [];
+
+    for (const base of BASE_SYSTEM_ITEMS) {
+      seen.add(base.key);
+      list.push({
+        key: base.key,
+        label: base.label,
+        category: base.category,
+        currentUsd: dbOverrides[base.key] ?? base.defaultUsd,
+      });
+    }
+
+    for (const eq of CATALOG) {
+      if (seen.has(eq.modelKey)) continue;
+      seen.add(eq.modelKey);
+      const fallback = CASH_EQUIPMENT_USD[eq.modelKey] ?? 0;
+      list.push({
+        key: eq.modelKey,
+        label: eq.name,
+        category: eq.category,
+        currentUsd: dbOverrides[eq.modelKey] ?? fallback,
+      });
+    }
+
+    return list;
+  }, [dbOverrides]);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>(allItems.map((i) => i.category));
+    return ["all", ...Array.from(set)];
+  }, [allItems]);
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allItems.filter((item) => {
+      if (categoryFilter !== "all" && item.category !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        item.label.toLowerCase().includes(q) ||
+        item.key.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q)
+      );
+    });
+  }, [allItems, search, categoryFilter]);
+
+  const pendingChanges = useMemo(() => {
+    const changes: { key: string; label: string; category: string; amount_usd: number }[] = [];
+    for (const item of allItems) {
+      const raw = (newPrices[item.key] ?? "").replace(/[$,\s]/g, "").trim();
+      if (!raw) continue;
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed >= 0 && parsed !== item.currentUsd) {
+        changes.push({
+          key: item.key,
+          label: item.label,
+          category: item.category,
+          amount_usd: Number(parsed.toFixed(2)),
+        });
+      }
+    }
+    return changes;
+  }, [allItems, newPrices]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -69,7 +148,7 @@ export function AdminPricingModal({
       const user = await signInOwner(emailInput, passwordInput);
       setOwnerEmail(user?.email ?? emailInput);
       setPasswordInput("");
-      await loadRows();
+      await loadPrices();
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : "No se pudo iniciar sesión.");
     } finally {
@@ -80,106 +159,92 @@ export function AdminPricingModal({
   async function handleLogout() {
     await signOutOwner();
     setOwnerEmail(null);
-    setRows([]);
-    setDrafts({});
+    setNewPrices({});
   }
 
-  async function handleSaveRow(row: PricingRow) {
-    const parsed = Number((drafts[row.key] ?? "").replace(/,/g, "").trim());
-    if (!Number.isFinite(parsed) || parsed < 0) {
-      setStatusMsg(`Monto inválido para ${row.label}.`);
-      return;
-    }
-    setSavingKey(row.key);
+  async function handleSaveAll() {
+    if (!pendingChanges.length) return;
+    setSaving(true);
     setStatusMsg(null);
     try {
-      await upsertPricingRow({
-        key: row.key,
-        label: row.label,
-        category: row.category,
-        amount_usd: Number(parsed.toFixed(2)),
-      });
-      const updated = await fetchPricingRows();
-      setRows(updated);
+      await upsertPricingRowsBatch(pendingChanges);
+      const rows = await fetchPricingRows();
       const map: Record<string, number> = {};
-      for (const r of updated) map[r.key] = r.amount_usd;
+      for (const r of rows) map[r.key] = r.amount_usd;
+      setDbOverrides(map);
+      setNewPrices({});
       onSaved?.(map);
-      setStatusMsg(`Guardado: ${row.label} → $${parsed.toFixed(2)} USD`);
+      setStatusMsg(`✅ Se actualizaron ${pendingChanges.length} precio(s) en vivo.`);
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "Error al guardar.");
+      setStatusMsg(err instanceof Error ? err.message : "Error al guardar precios.");
     } finally {
-      setSavingKey(null);
+      setSaving(false);
     }
   }
 
-  async function handleAddNew(e: React.FormEvent) {
-    e.preventDefault();
-    const cleanKey = newKey.trim().toLowerCase().replace(/\s+/g, "_");
-    const cleanLabel = newLabel.trim();
-    const parsed = Number(newAmount.replace(/,/g, "").trim());
-    if (!cleanKey || !cleanLabel || !Number.isFinite(parsed) || parsed < 0) {
-      setStatusMsg("Completa clave, nombre y monto válido.");
-      return;
-    }
-    setSavingKey("__new__");
-    setStatusMsg(null);
-    try {
-      await upsertPricingRow({
-        key: cleanKey,
-        label: cleanLabel,
-        category: newCategory,
-        amount_usd: Number(parsed.toFixed(2)),
-      });
-      setNewKey("");
-      setNewLabel("");
-      setNewAmount("");
-      const updated = await fetchPricingRows();
-      setRows(updated);
-      const nextDrafts: Record<string, string> = {};
-      const map: Record<string, number> = {};
-      for (const r of updated) {
-        nextDrafts[r.key] = String(r.amount_usd);
-        map[r.key] = r.amount_usd;
-      }
-      setDrafts(nextDrafts);
-      onSaved?.(map);
-      setStatusMsg(`Agregado: ${cleanLabel}`);
-    } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : "Error al agregar.");
-    } finally {
-      setSavingKey(null);
-    }
-  }
-
-  const categories = useMemo(() => {
-    const set = new Set<string>(rows.map((r) => r.category));
-    return ["all", ...Array.from(set).sort()];
-  }, [rows]);
-
-  const filteredRows = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return rows.filter((r) => {
-      if (categoryFilter !== "all" && r.category !== categoryFilter) return false;
-      if (!q) return true;
-      return (
-        r.key.toLowerCase().includes(q) ||
-        r.label.toLowerCase().includes(q) ||
-        r.category.toLowerCase().includes(q)
-      );
+  function handleDownloadCsv() {
+    const header = "clave,equipo,categoria,precio_actual_usd,nuevo_precio_usd";
+    const lines = allItems.map((item) => {
+      const safeName = `"${item.label.replace(/"/g, '""')}"`;
+      return `${item.key},${safeName},${item.category},${item.currentUsd},`;
     });
-  }, [rows, search, categoryFilter]);
+    const csv = "\uFEFF" + [header, ...lines].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "kappa-precios.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleUploadCsv(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result ?? "");
+      const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      const nextDrafts: Record<string, string> = { ...newPrices };
+      let matched = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)|(?<=,)(?=,)/g) ?? lines[i].split(",");
+        const rawKey = (cols[0] ?? "").replace(/"/g, "").trim();
+        const rawNew = (cols[4] ?? cols[3] ?? "").replace(/[",\s$]/g, "").trim();
+        if (!rawKey || !rawNew) continue;
+        const parsed = Number(rawNew);
+        const exists = allItems.find((it) => it.key === rawKey);
+        if (exists && Number.isFinite(parsed) && parsed >= 0 && parsed !== exists.currentUsd) {
+          nextDrafts[rawKey] = String(parsed);
+          matched++;
+        }
+      }
+
+      setNewPrices(nextDrafts);
+      setStatusMsg(
+        matched > 0
+          ? `📄 Archivo leído: ${matched} precio(s) nuevos listos. Revisa y pulsa "Guardar cambios".`
+          : "No se detectaron cambios nuevos en el archivo CSV.",
+      );
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+    reader.readAsText(file, "utf-8");
+  }
 
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 print:hidden">
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-zinc-800 bg-[#0f1013] text-zinc-100 shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-zinc-800 bg-[#0f1013] text-zinc-100 shadow-2xl">
         <header className="flex items-center justify-between border-b border-zinc-800 px-5 py-3.5">
           <div>
             <p className="text-[10px] font-bold tracking-[0.2em] text-red-500">
               ADMIN · KAPPA FOOD TRAILERS
             </p>
-            <h2 className="text-sm font-extrabold text-white">Panel de Precios (Supabase)</h2>
+            <h2 className="text-sm font-extrabold text-white">
+              Lista de Precios (Actualización Rápida)
+            </h2>
           </div>
           <div className="flex items-center gap-2">
             {ownerEmail && (
@@ -241,10 +306,10 @@ export function AdminPricingModal({
           </form>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950/60 px-5 py-3">
+            <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 bg-zinc-950/70 px-5 py-3">
               <input
                 type="text"
-                placeholder="Buscar clave o equipo..."
+                placeholder="Buscar equipo o traila..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="min-w-[180px] flex-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs text-white"
@@ -260,9 +325,29 @@ export function AdminPricingModal({
                   </option>
                 ))}
               </select>
-              <span className="text-[11px] text-zinc-400">
-                Sesión: <strong className="text-zinc-200">{ownerEmail}</strong>
-              </span>
+
+              <button
+                type="button"
+                onClick={handleDownloadCsv}
+                className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-bold text-zinc-200 hover:bg-zinc-800"
+              >
+                ⬇ Descargar Excel (CSV)
+              </button>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleUploadCsv}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="rounded-lg border border-sky-600/70 bg-sky-600/15 px-3 py-1.5 text-xs font-bold text-sky-300 hover:bg-sky-600 hover:text-white"
+              >
+                ⬆ Subir CSV
+              </button>
             </div>
 
             {statusMsg && (
@@ -271,94 +356,81 @@ export function AdminPricingModal({
               </div>
             )}
 
-            <div className="flex-1 space-y-2 overflow-y-auto p-5">
-              {loadingRows ? (
-                <p className="py-8 text-center text-xs text-zinc-400">Cargando precios...</p>
-              ) : filteredRows.length === 0 ? (
-                <p className="py-8 text-center text-xs text-zinc-400">No hay registros.</p>
+            <div className="grid grid-cols-[1fr_115px_135px] gap-3 border-b border-zinc-800 bg-zinc-950 px-5 py-2 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+              <span>Equipo / Concepto</span>
+              <span className="text-right">Precio Actual</span>
+              <span className="text-right">Nuevo Precio</span>
+            </div>
+
+            <div className="flex-1 divide-y divide-zinc-800/70 overflow-y-auto px-5">
+              {loading ? (
+                <p className="py-10 text-center text-xs text-zinc-400">Cargando lista...</p>
               ) : (
-                filteredRows.map((row) => (
-                  <div
-                    key={row.key}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3.5 py-2.5"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-bold text-white">{row.label}</div>
-                      <div className="font-mono text-[10px] text-zinc-400">
-                        {row.key} · {row.category}
+                filteredItems.map((item) => {
+                  const val = newPrices[item.key] ?? "";
+                  const hasChange = val.trim() !== "" && Number(val) !== item.currentUsd;
+                  return (
+                    <div
+                      key={item.key}
+                      className={`grid grid-cols-[1fr_115px_135px] items-center gap-3 py-2.5 ${
+                        hasChange ? "bg-amber-500/5" : ""
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold text-white">{item.label}</div>
+                        <div className="text-[10px] text-zinc-500">{item.category}</div>
+                      </div>
+
+                      <div className="text-right font-mono text-xs font-semibold text-zinc-300">
+                        ${item.currentUsd.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                      </div>
+
+                      <div className="flex items-center justify-end gap-1">
+                        <span className="text-xs text-zinc-500">$</span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder={String(item.currentUsd)}
+                          value={val}
+                          onChange={(e) =>
+                            setNewPrices((prev) => ({ ...prev, [item.key]: e.target.value }))
+                          }
+                          className={`w-28 rounded border px-2 py-1 text-right font-mono text-xs text-white ${
+                            hasChange
+                              ? "border-amber-500 bg-amber-950/30"
+                              : "border-zinc-700 bg-zinc-950"
+                          }`}
+                        />
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-zinc-400">$</span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={drafts[row.key] ?? ""}
-                        onChange={(e) =>
-                          setDrafts((prev) => ({ ...prev, [row.key]: e.target.value }))
-                        }
-                        className="w-28 rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-right font-mono text-xs text-white"
-                      />
-                      <button
-                        type="button"
-                        disabled={savingKey === row.key}
-                        onClick={() => handleSaveRow(row)}
-                        className="rounded bg-white px-3 py-1 text-xs font-extrabold text-black hover:bg-zinc-200 disabled:opacity-50"
-                      >
-                        {savingKey === row.key ? "..." : "Guardar"}
-                      </button>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
 
-            <form
-              onSubmit={handleAddNew}
-              className="grid grid-cols-1 gap-2 border-t border-zinc-800 bg-zinc-950 px-5 py-3 sm:grid-cols-[1fr_1.3fr_110px_100px_auto]"
-            >
-              <input
-                type="text"
-                placeholder="clave (ej. freidora_40lb)"
-                value={newKey}
-                onChange={(e) => setNewKey(e.target.value)}
-                className="rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 font-mono text-xs text-white"
-              />
-              <input
-                type="text"
-                placeholder="Nombre del equipo/concepto"
-                value={newLabel}
-                onChange={(e) => setNewLabel(e.target.value)}
-                className="rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-white"
-              />
-              <select
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
-                className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs text-white"
-              >
-                <option value="equipment">equipment</option>
-                <option value="trailers">trailers</option>
-                <option value="compliance">compliance</option>
-                <option value="freight">freight</option>
-              </select>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="USD"
-                value={newAmount}
-                onChange={(e) => setNewAmount(e.target.value)}
-                className="rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-right font-mono text-xs text-white"
-              />
+            <footer className="flex items-center justify-between border-t border-zinc-800 bg-zinc-950 px-5 py-3">
+              <span className="text-xs text-zinc-400">
+                {pendingChanges.length > 0 ? (
+                  <strong className="text-amber-300">
+                    {pendingChanges.length} cambio(s) pendiente(s)
+                  </strong>
+                ) : (
+                  "Escribe un nuevo precio o sube un archivo CSV"
+                )}
+              </span>
+
               <button
-                type="submit"
-                disabled={savingKey === "__new__"}
-                className="rounded bg-red-600 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-red-700 disabled:opacity-50"
+                type="button"
+                disabled={saving || pendingChanges.length === 0}
+                onClick={handleSaveAll}
+                className="rounded-lg bg-red-600 px-5 py-2 text-xs font-extrabold text-white hover:bg-red-700 disabled:opacity-40"
               >
-                + Agregar
+                {saving
+                  ? "Guardando..."
+                  : `Guardar cambios${pendingChanges.length ? ` (${pendingChanges.length})` : ""}`}
               </button>
-            </form>
+            </footer>
           </div>
         )}
       </div>
