@@ -100,20 +100,20 @@ export function CustomExtrasBox({
   }
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-[#12141a] p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
+    <div className="w-full min-w-0 rounded-xl border border-zinc-800 bg-[#12141a] p-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
           <p className="text-[10px] font-extrabold tracking-[0.18em] text-zinc-400">
             + EXTRAS · PERSONALIZADOS
           </p>
-          <p className="mt-0.5 text-xs text-zinc-400">
+          <p className="mt-0.5 text-[11px] text-zinc-400">
             Agrega cualquier equipo personalizado con nombre y precio.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setOpenForm((v) => !v)}
-          className="shrink-0 rounded-md bg-red-600 px-3 py-1.5 text-[11px] font-black tracking-wide text-white hover:bg-red-700"
+          className="shrink-0 whitespace-nowrap rounded-md bg-red-600 px-2.5 py-1.5 text-[10px] font-black tracking-wide text-white hover:bg-red-700"
         >
           + AGREGAR EXTRA
         </button>
@@ -124,31 +124,33 @@ export function CustomExtrasBox({
       {openForm && (
         <form
           onSubmit={handleCreateExtra}
-          className="mt-3 grid grid-cols-1 gap-2 rounded-lg border border-zinc-700 bg-zinc-950 p-3 sm:grid-cols-[1fr_110px_auto]"
+          className="mt-3 flex flex-col gap-2 rounded-lg border border-zinc-700 bg-zinc-950 p-3"
         >
           <input
             type="text"
             placeholder="Ej. Máquina de hielo bajo mostrador"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-white"
+            className="w-full min-w-0 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs text-white"
           />
-          <input
-            type="number"
-            step="0.01"
-            min="0"
-            placeholder="USD"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            className="rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 font-mono text-xs text-white"
-          />
-          <button
-            type="submit"
-            disabled={saving}
-            className="rounded bg-white px-3 py-1.5 text-xs font-extrabold text-black hover:bg-zinc-200 disabled:opacity-50"
-          >
-            {saving ? "..." : "Guardar y usar"}
-          </button>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="USD"
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              className="w-28 min-w-0 flex-1 rounded border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 font-mono text-xs text-white"
+            />
+            <button
+              type="submit"
+              disabled={saving}
+              className="shrink-0 whitespace-nowrap rounded bg-white px-3.5 py-1.5 text-xs font-extrabold text-black hover:bg-zinc-200 disabled:opacity-50"
+            >
+              {saving ? "..." : "Guardar y usar"}
+            </button>
+          </div>
         </form>
       )}
 
@@ -163,7 +165,7 @@ export function CustomExtrasBox({
                 key={item.key}
                 type="button"
                 onClick={() => addOrIncrement(item)}
-                className="rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-red-500 hover:text-white"
+                className="max-w-full truncate rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-zinc-200 hover:border-red-500 hover:text-white"
               >
                 + {item.label} ({formatMoneyUsd(item.priceUsd)})
               </button>
@@ -177,15 +179,15 @@ export function CustomExtrasBox({
           {selectedExtras.map((line) => (
             <div
               key={line.key}
-              className="flex items-center justify-between rounded-lg bg-zinc-900/80 px-3 py-1.5 text-xs"
+              className="flex items-center justify-between gap-2 rounded-lg bg-zinc-900/80 px-3 py-1.5 text-xs"
             >
-              <div className="min-w-0 pr-2">
-                <span className="font-bold text-white">{line.label}</span>
-                <span className="ml-2 font-mono text-[11px] text-zinc-400">
+              <div className="min-w-0">
+                <span className="block truncate font-bold text-white">{line.label}</span>
+                <span className="font-mono text-[10px] text-zinc-400">
                   {formatMoneyUsd(line.priceUsd)} c/u
                 </span>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => changeQty(line.key, -1)}
