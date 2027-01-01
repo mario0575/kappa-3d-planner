@@ -33,7 +33,6 @@ export function AdminPricingModal({
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  // Alta rápida de nuevo concepto/precio
   const [newKey, setNewKey] = useState("");
   const [newLabel, setNewLabel] = useState("");
   const [newCategory, setNewCategory] = useState("equipment");
@@ -45,9 +44,7 @@ export function AdminPricingModal({
     setAuthError(null);
     void getCurrentOwnerEmail().then((email) => {
       setOwnerEmail(email);
-      if (email) {
-        void loadRows();
-      }
+      if (email) void loadRows();
     });
   }, [open]);
 
@@ -57,9 +54,7 @@ export function AdminPricingModal({
       const data = await fetchPricingRows();
       setRows(data);
       const nextDrafts: Record<string, string> = {};
-      for (const r of data) {
-        nextDrafts[r.key] = String(r.amount_usd);
-      }
+      for (const r of data) nextDrafts[r.key] = String(r.amount_usd);
       setDrafts(nextDrafts);
     } finally {
       setLoadingRows(false);
@@ -76,9 +71,7 @@ export function AdminPricingModal({
       setPasswordInput("");
       await loadRows();
     } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : "No se pudo iniciar sesión.",
-      );
+      setAuthError(err instanceof Error ? err.message : "No se pudo iniciar sesión.");
     } finally {
       setAuthLoading(false);
     }
@@ -92,13 +85,11 @@ export function AdminPricingModal({
   }
 
   async function handleSaveRow(row: PricingRow) {
-    const raw = (drafts[row.key] ?? "").replace(/,/g, "").trim();
-    const parsed = Number(raw);
+    const parsed = Number((drafts[row.key] ?? "").replace(/,/g, "").trim());
     if (!Number.isFinite(parsed) || parsed < 0) {
       setStatusMsg(`Monto inválido para ${row.label}.`);
       return;
     }
-
     setSavingKey(row.key);
     setStatusMsg(null);
     try {
@@ -115,9 +106,7 @@ export function AdminPricingModal({
       onSaved?.(map);
       setStatusMsg(`Guardado: ${row.label} → $${parsed.toFixed(2)} USD`);
     } catch (err) {
-      setStatusMsg(
-        err instanceof Error ? err.message : "Error al guardar el precio.",
-      );
+      setStatusMsg(err instanceof Error ? err.message : "Error al guardar.");
     } finally {
       setSavingKey(null);
     }
@@ -129,10 +118,9 @@ export function AdminPricingModal({
     const cleanLabel = newLabel.trim();
     const parsed = Number(newAmount.replace(/,/g, "").trim());
     if (!cleanKey || !cleanLabel || !Number.isFinite(parsed) || parsed < 0) {
-      setStatusMsg("Completa clave, nombre y un monto válido.");
+      setStatusMsg("Completa clave, nombre y monto válido.");
       return;
     }
-
     setSavingKey("__new__");
     setStatusMsg(null);
     try {
@@ -145,16 +133,19 @@ export function AdminPricingModal({
       setNewKey("");
       setNewLabel("");
       setNewAmount("");
-      await loadRows();
       const updated = await fetchPricingRows();
+      setRows(updated);
+      const nextDrafts: Record<string, string> = {};
       const map: Record<string, number> = {};
-      for (const r of updated) map[r.key] = r.amount_usd;
+      for (const r of updated) {
+        nextDrafts[r.key] = String(r.amount_usd);
+        map[r.key] = r.amount_usd;
+      }
+      setDrafts(nextDrafts);
       onSaved?.(map);
       setStatusMsg(`Agregado: ${cleanLabel}`);
     } catch (err) {
-      setStatusMsg(
-        err instanceof Error ? err.message : "Error al agregar concepto.",
-      );
+      setStatusMsg(err instanceof Error ? err.message : "Error al agregar.");
     } finally {
       setSavingKey(null);
     }
@@ -188,9 +179,7 @@ export function AdminPricingModal({
             <p className="text-[10px] font-bold tracking-[0.2em] text-red-500">
               ADMIN · KAPPA FOOD TRAILERS
             </p>
-            <h2 className="text-sm font-extrabold text-white">
-              Panel de Precios (Supabase)
-            </h2>
+            <h2 className="text-sm font-extrabold text-white">Panel de Precios (Supabase)</h2>
           </div>
           <div className="flex items-center gap-2">
             {ownerEmail && (
@@ -215,7 +204,7 @@ export function AdminPricingModal({
         {!ownerEmail ? (
           <form onSubmit={handleLogin} className="space-y-4 p-6">
             <p className="text-xs text-zinc-400">
-              Inicia sesión con tu cuenta de dueño para modificar los precios en vivo.
+              Inicia sesión con tu cuenta de dueño para modificar precios en vivo.
             </p>
             {authError && (
               <div className="rounded-lg border border-red-600/60 bg-red-950/40 px-3 py-2 text-xs text-red-200">
