@@ -246,8 +246,8 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
   const [showSellerControls, setShowSellerControls] = useState(false);
 
   const stepLabels = isEn
-    ? ["STATE", "TRAILER", "EQUIPMENT", "PAYMENT", "SUMMARY"]
-    : ["ESTADO", "TRAILA", "EQUIPO", "PAGO", "RESUMEN"];
+    ? ["STATE", "TYPE", "SIZE", "EQUIPMENT", "QUOTE"]
+    : ["ESTADO", "TIPO", "TAMAÑO", "EQUIPOS", "COTIZACIÓN"];
 
   const cardBase = isLight
     ? "border-slate-200 bg-white text-slate-900"
@@ -282,6 +282,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
       </div>
 
       <div className="min-w-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-5 py-4">
+        {/* PASO 1: ESTADO */}
         {step === 1 && (
           <div className="space-y-3">
             <div>
@@ -317,6 +318,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
           </div>
         )}
 
+        {/* PASO 2: TIPO DE TRAILA */}
         {step === 2 && (
           <div className="space-y-4">
             <div>
@@ -368,36 +370,47 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                 </div>
               </button>
             </div>
-
-            <div>
-              <div className="mb-2 text-xs font-bold text-zinc-400">
-                {isEn ? "Trailer Length" : "Largo de la Traila"}
-              </div>
-              <div className="grid grid-cols-4 gap-2">
-                {LENGTH_OPTIONS.map((ft) => (
-                  <button
-                    key={ft}
-                    type="button"
-                    onClick={() => onSelectLength(ft)}
-                    className={`rounded-lg border py-2 text-xs font-extrabold ${
-                      lengthFt === ft
-                        ? "border-red-600 bg-red-600 text-white"
-                        : cardBase
-                    }`}
-                  >
-                    {ft} ft
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         )}
 
+        {/* PASO 3: TAMAÑO DE TRAILA */}
         {step === 3 && (
           <div className="space-y-4">
             <div>
               <h3 className="text-base font-extrabold">
-                {isEn ? "Select Equipment" : "Selecciona Equipo"}
+                {isEn ? "Trailer Size" : "Tamaño de la Traila"}
+              </h3>
+              <p className="text-xs text-zinc-400">
+                {isEn
+                  ? "Select the length of your 8.5 ft wide trailer."
+                  : "Selecciona el largo de tu traila de 8.5 ft de ancho."}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {LENGTH_OPTIONS.map((ft) => (
+                <button
+                  key={ft}
+                  type="button"
+                  onClick={() => onSelectLength(ft)}
+                  className={`rounded-xl border py-3.5 text-sm font-extrabold transition ${
+                    lengthFt === ft
+                      ? "border-red-600 bg-red-600 text-white"
+                      : `${cardBase} hover:border-zinc-600`
+                  }`}
+                >
+                  8.5 × {ft} ft
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* PASO 4: EQUIPOS + EXTRAS + ENVÍO + TARJA + PAGO */}
+        {step === 4 && (
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-base font-extrabold">
+                {isEn ? "Equipment & Quote" : "Equipos y Cotización"}
               </h3>
               <input
                 type="text"
@@ -510,64 +523,57 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                 ))}
               </div>
             </div>
-          </div>
-        )}
 
-        {step === 4 && (
-          <div className="space-y-4">
-            <h3 className="text-base font-extrabold">
-              {isEn ? "Payment Method" : "Forma de Pago"}
-            </h3>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setPaymentMode("cash")}
-                className={`rounded-xl border p-3 text-left ${
-                  paymentMode === "cash"
-                    ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
-                    : cardBase
-                }`}
-              >
-                <div className="text-xs font-black">{isEn ? "Cash" : "Contado"}</div>
-                <div className="mt-1 font-mono text-xs text-zinc-400">
-                  {formatMoneyUsd(quote.totalCash)}
-                </div>
-              </button>
-              <button
-                type="button"
-                disabled={!quote.rent2OwnEligible}
-                onClick={() => setPaymentMode("rent2own")}
-                className={`rounded-xl border p-3 text-left ${
-                  paymentMode === "rent2own"
-                    ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
-                    : cardBase
-                } disabled:cursor-not-allowed disabled:opacity-40`}
-              >
-                <div className="text-xs font-black">Rent2Own</div>
-                <div className="mt-1 font-mono text-xs text-red-400">
-                  {quote.rent2OwnEligible
-                    ? `${formatMoneyUsd(quote.financedAmount)} ${isEn ? "financed" : "financiado"}`
-                    : isEn
-                      ? "Not available"
-                      : "No disponible"}
-                </div>
-              </button>
-            </div>
+            <div className={`space-y-3 rounded-xl border p-3 ${cardBase}`}>
+              <div className="text-[10px] font-extrabold tracking-widest text-zinc-400">
+                {isEn ? "PAYMENT METHOD" : "FORMA DE PAGO"}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMode("cash")}
+                  className={`rounded-xl border p-2.5 text-left ${
+                    paymentMode === "cash"
+                      ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
+                      : "border-zinc-700 bg-zinc-950"
+                  }`}
+                >
+                  <div className="text-xs font-black">{isEn ? "Cash" : "Contado"}</div>
+                  <div className="mt-0.5 text-[10px] text-zinc-400">
+                    {isEn ? "Full payment" : "Pago total"}
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  disabled={!quote.rent2OwnEligible}
+                  onClick={() => setPaymentMode("rent2own")}
+                  className={`rounded-xl border p-2.5 text-left ${
+                    paymentMode === "rent2own"
+                      ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
+                      : "border-zinc-700 bg-zinc-950"
+                  } disabled:cursor-not-allowed disabled:opacity-40`}
+                >
+                  <div className="text-xs font-black">Rent2Own</div>
+                  <div className="mt-0.5 font-mono text-[10px] text-red-400">
+                    {quote.rent2OwnEligible
+                      ? `${formatMoneyUsd(quote.financedAmount)} ${isEn ? "financed" : "financiado"}`
+                      : isEn
+                        ? "Not available"
+                        : "No disponible"}
+                  </div>
+                </button>
+              </div>
 
-            {paymentMode === "rent2own" && quote.rent2OwnEligible && (
-              <div className={`space-y-2.5 rounded-xl border p-3.5 ${cardBase}`}>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-zinc-400">
-                    {isEn ? "Minimum Down Payment" : "Enganche mínimo"}
-                  </span>
-                  <span className="font-mono font-bold">
-                    {formatMoneyUsd(quote.minDownPaymentUsd)}
-                  </span>
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-zinc-400">
-                    {isEn ? "Custom Down Payment" : "Enganche personalizado"}
-                  </label>
+              {paymentMode === "rent2own" && quote.rent2OwnEligible && (
+                <div className="space-y-2 border-t border-zinc-800 pt-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-zinc-400">
+                      {isEn ? "Min. Down Payment" : "Enganche mínimo"}
+                    </span>
+                    <span className="font-mono font-bold">
+                      {formatMoneyUsd(quote.minDownPaymentUsd)}
+                    </span>
+                  </div>
                   <input
                     type="number"
                     min={quote.minDownPaymentUsd}
@@ -577,21 +583,21 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                       const v = Number(e.target.value);
                       setCustomDownPayment(Number.isFinite(v) ? v : undefined);
                     }}
-                    className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-sm font-bold text-white"
+                    className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 font-mono text-xs font-bold text-white"
                   />
+                  <button
+                    type="button"
+                    onClick={onOpenRent2OwnTable}
+                    className="w-full rounded-lg border border-red-600/70 bg-red-600/15 py-1.5 text-xs font-extrabold text-red-400 hover:bg-red-600 hover:text-white"
+                  >
+                    {isEn ? "View Rent2Own Table" : "Tabla Rent2Own"}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={onOpenRent2OwnTable}
-                  className="w-full rounded-lg border border-red-600/70 bg-red-600/15 py-2 text-xs font-extrabold text-red-400 hover:bg-red-600 hover:text-white"
-                >
-                  {isEn ? "View Rent2Own Table" : "Tabla Rent2Own"}
-                </button>
-              </div>
-            )}
+              )}
+            </div>
 
-            <div className={`space-y-2.5 rounded-xl border p-3.5 ${cardBase}`}>
-              <div className="text-[11px] font-extrabold tracking-wider text-zinc-400">
+            <div className={`space-y-2 rounded-xl border p-3 ${cardBase}`}>
+              <div className="text-[10px] font-extrabold tracking-widest text-zinc-400">
                 {isEn ? "CLIENT INFO" : "DATOS DEL CLIENTE"}
               </div>
               <input
@@ -669,6 +675,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
           </div>
         )}
 
+        {/* PASO 5: COTIZACIÓN FINAL */}
         {step === 5 && (
           <div className="space-y-3">
             <h3 className="text-base font-extrabold">{isEn ? "Quote Summary" : "Resumen"}</h3>
@@ -683,7 +690,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-400">{isEn ? "Trailer" : "Traila"}</span>
-                <span className="font-bold">8.5 x {lengthFt} ft</span>
+                <span className="font-bold">8.5 × {lengthFt} ft</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-400">{isEn ? "Cash Total" : "Total Contado"}</span>
@@ -780,13 +787,21 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
         >
           ← {isEn ? "Back" : "Atrás"}
         </button>
-        {step < 5 ? (
+        {step < 4 ? (
           <button
             type="button"
             onClick={() => setStep((s) => Math.min(5, s + 1) as QuoteStep)}
             className="rounded-lg bg-white px-5 py-2 text-xs font-extrabold text-black hover:bg-zinc-200"
           >
             {isEn ? "Continue →" : "Continuar →"}
+          </button>
+        ) : step === 4 ? (
+          <button
+            type="button"
+            onClick={() => setStep(5)}
+            className="rounded-lg bg-white px-5 py-2 text-xs font-extrabold text-black hover:bg-zinc-200"
+          >
+            {isEn ? "Generate Quote" : "Generar Cotización"}
           </button>
         ) : (
           <button
