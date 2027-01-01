@@ -709,6 +709,13 @@ export function TrailerPlanner() {
     return lines;
   }, [length, trailerType, stateCode, quote, hiddenCostUsd, userEquipment, sellerDiscountUsd, pricingOverrides]);
 
+  const effectiveTotalCash = useMemo(() => {
+    const hasOverride = Object.keys(pricingOverrides).length > 0;
+    if (!hasOverride) return quote.totalCash;
+    const itemsSum = pdfLineItems.reduce((acc, li) => acc + li.unitUsd * li.qty, 0);
+    return Math.max(0, Number((itemsSum + quote.freightUsd).toFixed(2)));
+  }, [pricingOverrides, pdfLineItems, quote.totalCash, quote.freightUsd]);
+
   const hoodZones = useMemo(() => {
     const zones: { side: "back" | "front"; x: number; w: number; d: number }[] = [];
     const backHot = items.filter((i) => i.isHotGas && i.placement !== "exterior" && i.y + i.h / 2 < TRAILER_WIDTH / 2);
@@ -854,7 +861,7 @@ export function TrailerPlanner() {
         length_ft: length,
         sink_inches: sinkInches,
         payment_mode: paymentMode,
-        total_cash: quote.totalCash,
+        total_cash: effectiveTotalCash,
         payload: {
           stateCode,
           trailerType,
@@ -1234,7 +1241,7 @@ export function TrailerPlanner() {
       `Hola ${clientName.trim() || ""}! Te comparto tu cotización de *Kappa Food Trailers*:`,
       `• Traila: 8.5 x ${length} ft (${trailerType === "snow_cone" ? "Snowcone" : "Estándar"})`,
       `• Estado: ${quote.stateRule.name}`,
-      `• Total Contado: ${formatMoneyUsd(quote.totalCash)} USD`,
+      `• Total Contado: ${formatMoneyUsd(effectiveTotalCash)} USD`,
       paymentMode === "rent2own" && quote.weeklyByTerm
         ? `• Rent2Own: Enganche ${formatMoneyUsd(quote.downPaymentUsd)} | 2y: $${quote.weeklyByTerm.years2}/sem · 3y: $${quote.weeklyByTerm.years3}/sem · 4y: $${quote.weeklyByTerm.years4}/sem`
         : "• Forma de pago: Contado",
@@ -2165,7 +2172,7 @@ export function TrailerPlanner() {
         <div className="flex flex-wrap items-center gap-6">
           <div>
             <p className="text-[10px] font-bold tracking-widest text-zinc-500">{t.totalCash}</p>
-            <p className="text-xl font-black">{formatMoneyUsd(quote.totalCash)}</p>
+            <p className="text-xl font-black">{formatMoneyUsd(effectiveTotalCash)}</p>
           </div>
           <div>
             <p className="text-[10px] font-bold tracking-widest text-zinc-500">{t.downPayment}</p>
@@ -2283,7 +2290,7 @@ export function TrailerPlanner() {
         lengthFt={length}
         trailerKind={trailerType}
         paymentMode={paymentMode}
-        totalCash={quote.totalCash}
+        totalCash={effectiveTotalCash}
         items={items}
         windows={windows}
         door={door}
