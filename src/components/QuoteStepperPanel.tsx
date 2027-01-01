@@ -62,6 +62,17 @@ const US_STATES: { code: string; name: string }[] = [
   { code: "WY", name: "Wyoming" },
 ];
 
+const SIZE_CARDS: { ft: number; descEs: string; descEn: string; fallbackUsd: number }[] = [
+  { ft: 12, descEs: "Compacto listo para operar", descEn: "Compact ready-to-roll build", fallbackUsd: 24500 },
+  { ft: 14, descEs: "Balance ideal para línea media", descEn: "Balanced mid-line kitchen", fallbackUsd: 26000 },
+  { ft: 16, descEs: "Estándar de alta producción", descEn: "Full prep-ready kitchen build", fallbackUsd: 27250 },
+  { ft: 18, descEs: "Espacio ampliado para 2–3 estaciones", descEn: "Extended multi-station layout", fallbackUsd: 29500 },
+  { ft: 20, descEs: "Configuración comercial grande", descEn: "Large commercial footprint", fallbackUsd: 32000 },
+  { ft: 24, descEs: "Máxima capacidad en remolque", descEn: "Maximum trailer capacity", fallbackUsd: 36500 },
+  { ft: 26, descEs: "Operación de volumen alto", descEn: "High-volume operations", fallbackUsd: 39000 },
+  { ft: 28, descEs: "Cocina móvil de gran formato", descEn: "Full-scale mobile kitchen", fallbackUsd: 42000 },
+];
+
 const EQUIPMENT_CATEGORIES: {
   title: string;
   items: { modelKey: string; name: string }[];
@@ -138,8 +149,6 @@ const EQUIPMENT_CATEGORIES: {
     ],
   },
 ];
-
-const LENGTH_OPTIONS = [12, 14, 16, 18, 20, 24, 26, 28];
 
 interface QuoteStepperPanelProps {
   step: QuoteStep;
@@ -252,6 +261,11 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
   const cardBase = isLight
     ? "border-slate-200 bg-white text-slate-900"
     : "border-zinc-800 bg-[#12141a] text-zinc-100";
+
+  const baseTrailerPrice =
+    lengthFt === quote.lengthFt
+      ? quote.cashTrailerBase - quote.snowconeDiscount
+      : (SIZE_CARDS.find((s) => s.ft === lengthFt)?.fallbackUsd ?? 27250);
 
   return (
     <div
@@ -373,39 +387,61 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
           </div>
         )}
 
-        {/* PASO 3: TAMAÑO DE TRAILA */}
+        {/* PASO 3: TAMAÑO DE TRAILA (formato lista con precio a la derecha) */}
         {step === 3 && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-base font-extrabold">
-                {isEn ? "Trailer Size" : "Tamaño de la Traila"}
+              <h3 className="text-lg font-extrabold">
+                {isEn ? "Select Size" : "Selecciona el Tamaño"}
               </h3>
               <p className="text-xs text-zinc-400">
-                {isEn
-                  ? "Select the length of your 8.5 ft wide trailer."
-                  : "Selecciona el largo de tu traila de 8.5 ft de ancho."}
+                {isEn ? "The base of your build." : "La base de tu construcción."}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {LENGTH_OPTIONS.map((ft) => (
-                <button
-                  key={ft}
-                  type="button"
-                  onClick={() => onSelectLength(ft)}
-                  className={`rounded-xl border py-3.5 text-sm font-extrabold transition ${
-                    lengthFt === ft
-                      ? "border-red-600 bg-red-600 text-white"
-                      : `${cardBase} hover:border-zinc-600`
-                  }`}
-                >
-                  8.5 × {ft} ft
-                </button>
-              ))}
+            <div className="space-y-2.5">
+              {SIZE_CARDS.map((sz) => {
+                const active = sz.ft === lengthFt;
+                const priceUsd =
+                  sz.ft === lengthFt
+                    ? baseTrailerPrice
+                    : sz.fallbackUsd - (trailerKind === "snow_cone" ? 1000 : 0);
+                return (
+                  <button
+                    key={sz.ft}
+                    type="button"
+                    onClick={() => onSelectLength(sz.ft)}
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left transition ${
+                      active
+                        ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
+                        : `${cardBase} hover:border-zinc-600`
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={`h-2.5 w-3.5 shrink-0 rounded-[2px] border ${
+                          active ? "border-red-400 bg-red-500" : "border-zinc-500 bg-zinc-800"
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-extrabold">
+                          {sz.ft}ft Enclosed Kitchen Ready
+                        </div>
+                        <div className="text-[11px] text-zinc-400">
+                          8.5 × {sz.ft} · {isEn ? sz.descEn : sz.descEs}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="shrink-0 font-mono text-sm font-black text-white">
+                      {formatMoneyUsd(priceUsd)}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
 
-        {/* PASO 4: EQUIPOS + EXTRAS + ENVÍO + TARJA + PAGO */}
+        {/* PASO 4: EQUIPOS + EXTRAS (solo aquí, debajo de tortilladora) */}
         {step === 4 && (
           <div className="space-y-4">
             <div>
