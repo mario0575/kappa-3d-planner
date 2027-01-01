@@ -19,14 +19,17 @@ export async function fetchPricingRows(): Promise<PricingRow[]> {
 
     if (error || !data) return [];
 
-    return data.map((row) => ({
-      key: String(row.key ?? ""),
-      label: String(row.label ?? ""),
-      category: String(row.category ?? "equipment"),
-      amount_usd: Number(row.amount_usd) || 0,
-      updated_at: row.updated_at ? String(row.updated_at) : undefined,
-      updated_by: row.updated_by ? String(row.updated_by) : null,
-    }));
+    return data.map((row) => {
+      const rec = row as Record<string, unknown>;
+      return {
+        key: String(rec.key ?? ""),
+        label: String(rec.label ?? ""),
+        category: String(rec.category ?? "equipment"),
+        amount_usd: Number(rec.amount_usd) || 0,
+        updated_at: rec.updated_at ? String(rec.updated_at) : undefined,
+        updated_by: rec.updated_by ? String(rec.updated_by) : null,
+      };
+    });
   } catch {
     return [];
   }
@@ -56,7 +59,7 @@ export async function upsertPricingRow(row: {
       category: row.category,
       amount_usd: row.amount_usd,
       updated_at: new Date().toISOString(),
-    },
+    } as never,
     { onConflict: "key" },
   );
 
