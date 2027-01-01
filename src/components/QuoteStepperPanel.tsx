@@ -1,149 +1,147 @@
+import { useState, type Dispatch, type SetStateAction } from "react";
 import {
-  CASH_BASE_TRAILER_USD,
   CASH_EQUIPMENT_USD,
-  PaymentMode,
-  PromoId,
-  QuoteCalculationResult,
-  TrailerKind,
-  US_STATES,
+  FINANCED_EQUIPMENT_USD,
+  FINANCED_STATE_RULES,
+  type KappaQuoteBreakdown,
+  type PaymentMode,
+  type PromoId,
   formatMoneyUsd,
 } from "../lib/kappa-quote";
-import { COPY, Lang } from "../lib/i18n";
+import { COPY, type Lang } from "../lib/i18n";
+import { CustomExtrasBox, type SelectedExtraLine } from "./CustomExtrasBox";
 
 export type QuoteStep = 1 | 2 | 3 | 4 | 5;
 
-export interface QuoteStepperProps {
-  step: QuoteStep;
-  setStep: (s: QuoteStep) => void;
-  stateCode: string;
-  onSelectState: (code: string) => void;
-  trailerKind: TrailerKind;
-  onSelectKind: (kind: TrailerKind) => void;
-  lengthFt: number;
-  onSelectLength: (len: number) => void;
-  sinkInches: 63 | 74 | 92;
-  onSelectSink: (inches: 63 | 74 | 92) => void;
-  promo: PromoId;
-  setPromo: (p: PromoId) => void;
-  sellerDiscountUsd: number;
-  setSellerDiscountUsd: (v: number) => void;
-  hiddenCostUsd: number;
-  setHiddenCostUsd: (v: number) => void;
-  miles: number;
-  setMiles: (v: number) => void;
-  paymentMode: PaymentMode;
-  setPaymentMode: (m: PaymentMode) => void;
-  customDownPayment?: number;
-  setCustomDownPayment: (v?: number) => void;
-  clientName: string;
-  setClientName: (v: string) => void;
-  clientPhone: string;
-  setClientPhone: (v: string) => void;
-  quote: QuoteCalculationResult;
-  onAddEquipment: (modelKey: string) => void;
-  onRemoveEquipment: (modelKey: string) => void;
-  equipmentCounts: Record<string, number>;
-  onPrintPdf: () => void;
-  onShareWhatsApp: () => void;
-  onSaveQuote: () => void;
-  isSavingQuote?: boolean;
-  savedQuoteOk?: boolean;
-  onOpenRent2OwnTable: () => void;
-  share3DUrl: string | null;
-  onGenerateShare3D: () => void;
-  onCopyShare3D: () => void;
-  copiedShare3D: boolean;
-  isSharing3D?: boolean;
-  lang?: Lang;
-  theme?: "dark" | "light";
-}
-
-const LENGTH_OPTIONS = [8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30];
-
-const EQUIPMENT_SECTIONS = [
-  {
-    title: "ESTRUCTURA Y ALMACENAMIENTO",
-    items: [
-      { key: "gabinete_almacenamiento", label: "Gabinetes de Almacenamiento" },
-      { key: "repisa_inox", label: "Repisas de Acero Inoxidable" },
-      { key: "mesa_trabajo_1ft", label: "Mesa de Trabajo 1 ft (Gratis)" },
-      { key: "mesa_trabajo_2ft", label: "Mesa de Trabajo 2 ft (Gratis)" },
-      { key: "mesa_trabajo_3ft", label: "Mesa de Trabajo 3 ft (Gratis)" },
-      { key: "mesa_trabajo_4ft", label: "Mesa de Trabajo 4 ft (Gratis)" },
-    ],
-  },
+const EQUIPMENT_CATEGORIES: {
+  title: string;
+  items: { modelKey: string; name: string }[];
+}[] = [
   {
     title: "COCCIÓN",
     items: [
-      { key: "plancha_2ft", label: "Plancha 2 ft" },
-      { key: "plancha_3ft", label: "Plancha 3 ft" },
-      { key: "plancha_4ft", label: "Plancha 4 ft" },
-      { key: "asador_2ft", label: "Asador Radiante de Gas 2 ft" },
-      { key: "asador_3ft", label: "Asador Radiante de Gas 3 ft" },
-      { key: "freidora_40lb", label: "Freidora 40 lb — 2 Canastas" },
-      { key: "freidora_1gal", label: "Freidora 1 Galón" },
-      { key: "plancha_4ft_refrig", label: "Plancha 4 ft con Refrigeración" },
-      { key: "plancha_horno", label: "Plancha con Horno" },
-      { key: "estufa_2q", label: "Estufa — 2 Quemadores" },
-      { key: "estufa_4q_horno", label: "Estufa — 4 Quemadores + Horno" },
-      { key: "estufa_6q_horno", label: "Estufa — 6 Quemadores + Horno" },
-      { key: "estufon_ksp18", label: "Quemador de Olla" },
-      { key: "trompo_vb203", label: "Shawarma / Trompo 40 lb" },
+      { modelKey: "freidora_40lb", name: "Freidora 40 lb – 2 Canastas (KF-30)" },
+      { modelKey: "plancha_2ft", name: "Plancha 2 ft (KG-24)" },
+      { modelKey: "plancha_3ft", name: "Plancha 3 ft (KG-36)" },
+      { modelKey: "plancha_4ft", name: "Plancha 4 ft" },
+      { modelKey: "asador_2ft", name: "Asador Radiante de Gas 2 ft" },
+      { modelKey: "asador_3ft", name: "Asador Radiante de Gas 3 ft" },
+      { modelKey: "estufa_2q", name: "Estufa – 2 Quemadores (KHPA-12)" },
+      { modelKey: "estufa_4q", name: "Estufa – 4 Quemadores (KHPA-24)" },
+      { modelKey: "estufon_ksp18", name: "Quemador de Olla / Estufón (KSP-18)" },
+      { modelKey: "trompo_vb203", name: "Shawarma / Trompo 40–65 lb (VB203)" },
+      { modelKey: "horno_pizza_dpo18", name: "Horno Pizza Doble Avantco DPO-18-DD" },
+      { modelKey: "estufa_4q_horno", name: "Estufa – 4 Quemadores + Horno" },
+      { modelKey: "estufa_6q_horno", name: "Estufa – 6 Quemadores + Horno" },
+      { modelKey: "plancha_horno", name: "Plancha con Horno" },
     ],
   },
   {
-    title: "MANTENIMIENTO EN CALIENTE",
+    title: "CALIENTE",
     items: [
-      { key: "bano_maria_bme2", label: "Baño María 2 Charolas (120V)" },
-      { key: "bano_maria_bme3", label: "Baño María 3 Charolas (120V)" },
-      { key: "bano_maria_w50", label: "Calentador Avantco 14\"×20\"" },
-      { key: "vitrina_caliente_12", label: "Vitrina Caliente de Mostrador 12\"" },
+      { modelKey: "bano_maria_bme2", name: "Baño María 2 Charolas (BME-2-120-EG)" },
+      { modelKey: "bano_maria_bme3", name: "Baño María 3 Charolas (BME-3-120-EG)" },
+      { modelKey: "bano_maria_w50", name: "Calentador Avantco 14\"×20\" (W50)" },
+      { modelKey: "vitrina_caliente_12", name: "Vitrina Caliente de Mostrador 12\"" },
     ],
   },
   {
     title: "REFRIGERACIÓN",
     items: [
-      { key: "mesa_fria_kms29", label: "Mesa Fría con Insertos 27\" NSF" },
-      { key: "mesa_fria_48", label: "Mesa Fría con Insertos 48\"" },
-      { key: "refrigerador_1p", label: "Refrigerador 1 Puerta Inox 30\"" },
-      { key: "refrigerador_2p", label: "Refrigerador 2 Puertas Inox 30\"" },
-      { key: "refrig_bajomostrador_2p", label: "Refrigerador Bajo Mostrador 2 Puertas" },
-      { key: "refrig_vidrio_1p", label: "Refrigerador Vidrio 1 Puerta 19 ft³" },
-      { key: "refrig_vidrio_2p", label: "Refrigerador Vidrio 2 Puertas 49 ft³" },
+      { modelKey: "refrigerador_1p", name: "Refrigerador 1 Puerta Inox 30\" (KRT-1SD)" },
+      { modelKey: "refrigerador_2p", name: "Refrigerador 2 Puertas Inox" },
+      { modelKey: "mesa_fria_kms29", name: "Mesa Fría con Insertos 27\"/29\" (KMS-29)" },
+      { modelKey: "mesa_fria_48", name: "Mesa Fría con Insertos 48\"" },
+      { modelKey: "base_chef_kcb36", name: "Base Refrigerada para Chef 36\" (KCB-36)" },
+      { modelKey: "refrig_bajomostrador_2p", name: "Refrigerador Bajo Mostrador 2 Puertas" },
+      { modelKey: "refrig_vidrio_1p", name: "Refrigerador Vidrio 1 Puerta 19 ft³" },
+      { modelKey: "refrig_vidrio_2p", name: "Refrigerador Vidrio 2 Puertas 49 ft³" },
     ],
   },
   {
     title: "CONGELADORES",
     items: [
-      { key: "congelador_cofre_7ft", label: "Congelador de Cofre 7 ft³" },
-      { key: "congelador_1p", label: "Congelador 1 Puerta Inox 23 ft³" },
-      { key: "congelador_2p", label: "Congelador 2 Puertas Inox 43\"" },
+      { modelKey: "congelador_1p", name: "Congelador 1 Puerta Inox 23 ft³" },
+      { modelKey: "congelador_2p", name: "Congelador 2 Puertas Inox 43\"" },
+      { modelKey: "congelador_cofre_7ft", name: "Congelador de Cofre 7 ft³" },
     ],
   },
   {
-    title: "BRANDING Y EXTRAS",
+    title: "MESAS Y EXTRAS",
     items: [
-      { key: "letrero_3d_7ft", label: "Letrero 3D Iluminado 7ft" },
-      { key: "letrero_basico", label: "Letrero Básico" },
-      { key: "luces_rgb", label: "Luces Decorativas RGB" },
-      { key: "tv_box_ventana", label: "TV Box / Ventana Extra" },
-      { key: "tv_48_exterior", label: "TV 48\" para Exterior" },
-      { key: "tv_48_menubox", label: "TV 48\" Menu Box" },
-      { key: "toldo_manual", label: "Toldo Manual para Sol" },
-      { key: "generador_12kw", label: "Generador 12,000W" },
-      { key: "tanque_lp", label: "Tanque de Gas Propano" },
-      { key: "area_porche", label: "Área de Porche" },
+      { modelKey: "mesa_trabajo_2ft", name: "Mesa de Trabajo 2 ft" },
+      { modelKey: "mesa_trabajo_3ft", name: "Mesa de Trabajo 3 ft" },
+      { modelKey: "mesa_trabajo_4ft", name: "Mesa de Trabajo 4 ft" },
+      { modelKey: "repisa_inox", name: "Repisas de Acero Inoxidable (4 ft)" },
+      { modelKey: "gabinete_almacenamiento", name: "Gabinetes de Almacenamiento (Aéreos)" },
+      { modelKey: "generador_12kw", name: "Generador 12,000W" },
+      { modelKey: "tanque_lp", name: "Tanque de Gas Propano (LP)" },
+      { modelKey: "toldo_manual", name: "Toldo Manual para Sol" },
+      { modelKey: "letrero_3d_7ft", name: "Letrero 3D Iluminado 7 ft" },
+      { modelKey: "tv_48_menubox", name: "TV 48\" Menu Box" },
+      { modelKey: "area_porche", name: "Área de Porche" },
     ],
   },
   {
     title: "ESPECIALIDAD",
     items: [
-      { key: "tortilladora_maiz", label: "Tortilladora Automática de Maíz (NSF)" },
+      { modelKey: "tortilladora_maiz", name: "Tortilladora Automática de Maíz (NSF)" },
     ],
   },
 ];
 
-export function QuoteStepperPanel(props: QuoteStepperProps) {
+const LENGTH_OPTIONS = [12, 14, 16, 18, 20, 24, 26, 28];
+
+interface QuoteStepperPanelProps {
+  step: QuoteStep;
+  setStep: Dispatch<SetStateAction<QuoteStep>>;
+  stateCode: string;
+  onSelectState: (code: string) => void;
+  trailerKind: "kitchen" | "snow_cone";
+  onSelectKind: (kind: "kitchen" | "snow_cone") => void;
+  lengthFt: number;
+  onSelectLength: (ft: number) => void;
+  sinkInches: 63 | 74 | 92;
+  onSelectSink: (inches: 63 | 74 | 92) => void;
+  promo: PromoId;
+  setPromo: Dispatch<SetStateAction<PromoId>>;
+  sellerDiscountUsd: number;
+  setSellerDiscountUsd: Dispatch<SetStateAction<number>>;
+  hiddenCostUsd: number;
+  setHiddenCostUsd: Dispatch<SetStateAction<number>>;
+  miles: number;
+  setMiles: Dispatch<SetStateAction<number>>;
+  paymentMode: PaymentMode;
+  setPaymentMode: Dispatch<SetStateAction<PaymentMode>>;
+  customDownPayment: number | undefined;
+  setCustomDownPayment: Dispatch<SetStateAction<number | undefined>>;
+  clientName: string;
+  setClientName: Dispatch<SetStateAction<string>>;
+  clientPhone: string;
+  setClientPhone: Dispatch<SetStateAction<string>>;
+  quote: KappaQuoteBreakdown;
+  onAddEquipment: (modelKey: string) => void;
+  onRemoveEquipment: (modelKey: string) => void;
+  equipmentCounts: Record<string, number>;
+  customExtras?: SelectedExtraLine[];
+  onChangeCustomExtras?: Dispatch<SetStateAction<SelectedExtraLine[]>>;
+  onCustomExtrasCatalogUpdated?: (map: Record<string, number>) => void;
+  onPrintPdf: () => void;
+  onShareWhatsApp: () => void;
+  onSaveQuote: () => void;
+  isSavingQuote: boolean;
+  savedQuoteOk: boolean;
+  onOpenRent2OwnTable: () => void;
+  share3DUrl: string | null;
+  onGenerateShare3D: () => void;
+  onCopyShare3D: () => void;
+  copiedShare3D: boolean;
+  isSharing3D: boolean;
+  lang: Lang;
+  theme: "dark" | "light";
+}
+
+export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
   const {
     step,
     setStep,
@@ -175,34 +173,53 @@ export function QuoteStepperPanel(props: QuoteStepperProps) {
     onAddEquipment,
     onRemoveEquipment,
     equipmentCounts,
+    customExtras = [],
+    onChangeCustomExtras,
+    onCustomExtrasCatalogUpdated,
     onPrintPdf,
     onShareWhatsApp,
     onSaveQuote,
-    isSavingQuote = false,
-    savedQuoteOk = false,
+    isSavingQuote,
+    savedQuoteOk,
     onOpenRent2OwnTable,
     share3DUrl,
     onGenerateShare3D,
     onCopyShare3D,
     copiedShare3D,
-    isSharing3D = false,
-    lang = "es",
-    theme = "dark",
+    isSharing3D,
+    lang,
+    theme,
   } = props;
 
   const t = COPY[lang];
   const isLight = theme === "light";
+  const [searchEq, setSearchEq] = useState("");
+  const [showSellerControls, setShowSellerControls] = useState(false);
+
+  const stepLabels = [
+    t.stepState,
+    t.stepLength,
+    t.stepEquipment,
+    t.stepPayment,
+    t.stepSummary,
+  ];
+
+  const cardBase = isLight
+    ? "border-slate-200 bg-white text-slate-900"
+    : "border-zinc-800 bg-[#12141a] text-zinc-100";
 
   return (
     <div
-      className={`flex h-full flex-col overflow-hidden ${
-        isLight ? "bg-white text-slate-900" : "bg-[#0f1013] text-zinc-100"
+      className={`flex h-full w-full min-w-0 flex-col overflow-x-hidden ${
+        isLight ? "bg-slate-50 text-slate-900" : "bg-[#0f1013] text-zinc-100"
       }`}
     >
-      <div className={`shrink-0 border-b px-5 py-3.5 ${isLight ? "border-slate-200" : "border-zinc-800"}`}>
-        <div className="flex items-center justify-between text-[11px] font-bold tracking-widest text-zinc-400">
-          <span>{t.stepOf(step)}</span>
-          <span className="text-red-500">{t.stepNames[step - 1]}</span>
+      <div className="border-b border-zinc-800/80 px-5 pt-4 pb-3">
+        <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-zinc-400">
+          <span>
+            {t.stepOf} 0{step} {t.of} 05
+          </span>
+          <span className="text-red-500">{stepLabels[step - 1]}</span>
         </div>
         <div className="mt-2 grid grid-cols-5 gap-1.5">
           {[1, 2, 3, 4, 5].map((n) => (
@@ -211,508 +228,498 @@ export function QuoteStepperPanel(props: QuoteStepperProps) {
               type="button"
               onClick={() => setStep(n as QuoteStep)}
               className={`h-1.5 rounded-full transition ${
-                n <= step ? "bg-red-600" : isLight ? "bg-slate-200" : "bg-zinc-800"
+                n <= step ? "bg-red-600" : "bg-zinc-800"
               }`}
+              title={stepLabels[n - 1]}
             />
           ))}
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
+      <div className="min-w-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden px-5 py-4">
         {step === 1 && (
-          <>
+          <div className="space-y-3">
             <div>
-              <h2 className="text-xl font-extrabold">
-                {lang === "en" ? "Configure Your Kappa Food Trailer" : "Configura Tu Kappa Food Trailer"}
-              </h2>
-              <p className="text-xs text-zinc-400">
-                {lang === "en" ? "Select the operating state." : "Selecciona el estado donde operará la traila."}
-              </p>
+              <h3 className="text-base font-extrabold">{t.configureTitle}</h3>
+              <p className="text-xs text-zinc-400">{t.selectStateHint}</p>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {US_STATES.map((st) => {
+              {FINANCED_STATE_RULES.map((st) => {
                 const active = st.code === stateCode;
                 return (
                   <button
                     key={st.code}
                     type="button"
                     onClick={() => onSelectState(st.code)}
-                    className={`rounded-xl border p-3 text-left transition ${
+                    className={`rounded-lg border px-3 py-2.5 text-left transition ${
                       active
-                        ? "border-red-500 bg-red-500/10"
-                        : isLight
-                          ? "border-slate-200 bg-slate-50 hover:border-slate-400"
-                          : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-600"
+                        ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
+                        : `${cardBase} hover:border-zinc-600`
                     }`}
                   >
-                    <div className="text-sm font-bold">{st.name}</div>
-                    <div className="mt-0.5 text-[11px] text-zinc-400">
-                      {st.code}
-                      {st.cashOnly && (
-                        <span className="ml-1.5 font-semibold text-red-400">
-                          · {lang === "en" ? "Cash only" : "Solo contado"}
-                        </span>
+                    <div className="text-xs font-extrabold">{st.name}</div>
+                    <div className="mt-0.5 text-[10px] text-zinc-400">
+                      {st.code}{" "}
+                      {!st.rent2OwnEligible && (
+                        <span className="text-amber-400">· {t.cashOnly}</span>
                       )}
                     </div>
                   </button>
                 );
               })}
             </div>
-          </>
+          </div>
         )}
 
         {step === 2 && (
-          <>
+          <div className="space-y-4">
             <div>
-              <h2 className="text-xl font-extrabold">{lang === "en" ? "Trailer Type" : "Tipo de Traila"}</h2>
-              <p className="text-xs text-zinc-400">
-                {lang === "en" ? "Choose the trailer build." : "Elige el tipo de traila a configurar."}
-              </p>
+              <h3 className="text-base font-extrabold">{t.trailerTypeTitle}</h3>
+              <p className="text-xs text-zinc-400">{t.trailerTypeHint}</p>
             </div>
-            <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => onSelectKind("kitchen")}
-                className={`w-full rounded-xl border p-4 text-left transition ${
+                className={`rounded-xl border p-3 text-left ${
                   trailerKind === "kitchen"
-                    ? "border-red-500 bg-red-500/10"
-                    : isLight
-                      ? "border-slate-200 bg-slate-50"
-                      : "border-zinc-800 bg-zinc-900/40"
+                    ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
+                    : cardBase
                 }`}
               >
-                <div className="text-base font-bold">
-                  {lang === "en" ? "Standard Kitchen Trailer" : "Traila Estándar"}
-                </div>
-                <p className="mt-1 text-xs text-zinc-400">
-                  {lang === "en"
-                    ? "Full commercial kitchen build with gas & fire suppression."
-                    : "Construcción de cocina comercial completa con sistema de gas y contra incendios."}
-                </p>
+                <div className="text-xs font-black">{t.standardKitchen}</div>
+                <div className="mt-1 text-[11px] text-zinc-400">{t.standardKitchenDesc}</div>
               </button>
-
               <button
                 type="button"
                 onClick={() => onSelectKind("snow_cone")}
-                className={`w-full rounded-xl border p-4 text-left transition ${
+                className={`rounded-xl border p-3 text-left ${
                   trailerKind === "snow_cone"
-                    ? "border-red-500 bg-red-500/10"
-                    : isLight
-                      ? "border-slate-200 bg-slate-50"
-                      : "border-zinc-800 bg-zinc-900/40"
+                    ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
+                    : cardBase
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-base font-bold">Snowcone Trailer</span>
-                  <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                    $1,000 {lang === "en" ? "OFF" : "MENOS"}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-zinc-400">
-                  {lang === "en" ? "No gas or fire suppression." : "Sin sistema de gas ni contra incendios."}
-                </p>
+                <div className="text-xs font-black">{t.snowCone}</div>
+                <div className="mt-1 text-[11px] text-emerald-400">{t.snowConeDesc}</div>
               </button>
             </div>
-          </>
-        )}
 
-        {step === 3 && (
-          <>
             <div>
-              <h2 className="text-xl font-extrabold">{lang === "en" ? "Select Size" : "Selecciona el Tamaño"}</h2>
-              <p className="text-xs text-zinc-400">8.5 ft wide base build.</p>
-            </div>
-            <div className="space-y-2">
-              {LENGTH_OPTIONS.map((ft) => {
-                const price = CASH_BASE_TRAILER_USD[ft] ?? 24000;
-                const active = ft === lengthFt;
-                return (
+              <div className="mb-2 text-xs font-bold text-zinc-400">{t.lengthLabel}</div>
+              <div className="grid grid-cols-4 gap-2">
+                {LENGTH_OPTIONS.map((ft) => (
                   <button
                     key={ft}
                     type="button"
                     onClick={() => onSelectLength(ft)}
-                    className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition ${
-                      active
-                        ? "border-red-500 bg-red-500/10"
-                        : isLight
-                          ? "border-slate-200 bg-slate-50"
-                          : "border-zinc-800 bg-zinc-900/50"
+                    className={`rounded-lg border py-2 text-xs font-extrabold ${
+                      lengthFt === ft
+                        ? "border-red-600 bg-red-600 text-white"
+                        : cardBase
                     }`}
                   >
-                    <div>
-                      <div className="text-sm font-bold">{ft}ft Enclosed Kitchen Ready</div>
-                      <div className="text-[11px] text-zinc-400">
-                        8.5 × {ft} ft {[10, 12, 14, 16, 20].includes(ft) ? "· Rent2Own eligible" : "· Cash only"}
-                      </div>
-                    </div>
-                    <div className="text-sm font-extrabold">{formatMoneyUsd(price)}</div>
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
-
-        {step === 4 && (
-          <>
-            <div>
-              <h2 className="text-xl font-extrabold">{lang === "en" ? "Build your kitchen" : "Arma tu cocina"}</h2>
-              <p className="text-xs text-zinc-400">
-                {lang === "en" ? "Tap + to add, − to remove." : "Toca + para agregar, − para quitar."}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-red-900/60 bg-zinc-900/60 p-3">
-              <p className="text-[11px] font-bold tracking-wider text-red-400">
-                {lang === "en" ? "PROMOS · PICK ONE (FREE)" : "PROMOCIONES · ELIGE UNA (GRATIS)"}
-              </p>
-              <div className="mt-2 grid grid-cols-3 gap-1.5">
-                {(
-                  [
-                    ["extension_2ft", "2ft Extension"],
-                    ["vinyl_wrap", "Full Vinyl Wrap"],
-                    ["discount_2000", "$2,000 Discount"],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setPromo(promo === id ? "none" : id)}
-                    className={`rounded-lg border p-2 text-center text-[11px] font-bold ${
-                      promo === id ? "border-red-500 bg-red-600/20 text-white" : "border-zinc-800 bg-zinc-950 text-zinc-400"
-                    }`}
-                  >
-                    {label}
+                    {ft} ft
                   </button>
                 ))}
               </div>
             </div>
+          </div>
+        )}
 
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
-                <label className="text-[10px] font-bold text-zinc-400">
-                  {lang === "en" ? "SALES DISCOUNT ($)" : "DESCUENTO VENDEDOR ($)"}
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={sellerDiscountUsd}
-                  onChange={(e) => setSellerDiscountUsd(Number(e.target.value) || 0)}
-                  className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs font-bold text-white"
-                />
-              </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
-                <label className="text-[10px] font-bold text-zinc-400">
-                  {lang === "en" ? "HIDDEN COST ($)" : "COSTO OCULTO ($)"}
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={hiddenCostUsd}
-                  onChange={(e) => setHiddenCostUsd(Number(e.target.value) || 0)}
-                  className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs font-bold text-white"
-                />
-              </div>
+        {step === 3 && (
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-base font-extrabold">{t.equipmentTitle}</h3>
+              <input
+                type="text"
+                value={searchEq}
+                onChange={(e) => setSearchEq(e.target.value)}
+                placeholder={t.searchEquipment}
+                className="mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-500"
+              />
             </div>
 
-            {EQUIPMENT_SECTIONS.map((section) => (
-              <div key={section.title} className="space-y-1.5 pt-1">
-                <p className="border-b border-zinc-800 pb-1 text-[10px] font-bold tracking-widest text-zinc-400">
-                  {section.title}
-                </p>
-                {section.items.map((eq) => {
-                  const qty = equipmentCounts[eq.key] ?? 0;
-                  const price = CASH_EQUIPMENT_USD[eq.key] ?? 0;
-                  return (
-                    <div
-                      key={eq.key}
-                      className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition ${
-                        qty > 0
-                          ? "border-red-600/80 bg-red-950/15"
-                          : isLight
-                            ? "border-slate-200 bg-slate-50"
-                            : "border-zinc-800 bg-zinc-900/60"
-                      }`}
-                    >
-                      <div className="pr-2">
-                        <div className="text-xs font-bold">{eq.label}</div>
-                        <div className="text-[11px] text-zinc-400">{formatMoneyUsd(price)}</div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {qty > 0 && (
-                          <>
+            {EQUIPMENT_CATEGORIES.map((cat) => {
+              const filtered = cat.items.filter((it) =>
+                it.name.toLowerCase().includes(searchEq.trim().toLowerCase()),
+              );
+              if (!filtered.length) return null;
+              return (
+                <div key={cat.title} className="space-y-2">
+                  <div className="text-[10px] font-extrabold tracking-widest text-zinc-400">
+                    {cat.title}
+                  </div>
+                  {filtered.map((it) => {
+                    const qty = equipmentCounts[it.modelKey] ?? 0;
+                    const price =
+                      paymentMode === "rent2own"
+                        ? (FINANCED_EQUIPMENT_USD[it.modelKey] ?? CASH_EQUIPMENT_USD[it.modelKey] ?? 0)
+                        : (CASH_EQUIPMENT_USD[it.modelKey] ?? 0);
+                    return (
+                      <div key={it.modelKey} className="space-y-2">
+                        <div
+                          className={`flex items-center justify-between rounded-lg border px-3 py-2 ${cardBase}`}
+                        >
+                          <div className="min-w-0 pr-2">
+                            <div className="truncate text-xs font-bold">{it.name}</div>
+                            <div className="font-mono text-[11px] text-zinc-400">
+                              {formatMoneyUsd(price)}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {qty > 0 && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onRemoveEquipment(it.modelKey)}
+                                  className="h-7 w-7 rounded-md bg-zinc-800 text-sm font-black text-white hover:bg-zinc-700"
+                                >
+                                  -
+                                </button>
+                                <span className="w-5 text-center text-xs font-extrabold">{qty}</span>
+                              </>
+                            )}
                             <button
                               type="button"
-                              onClick={() => onRemoveEquipment(eq.key)}
-                              className="flex h-7 w-7 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-sm font-black text-white hover:bg-red-600"
+                              onClick={() => onAddEquipment(it.modelKey)}
+                              className="h-7 w-7 rounded-md bg-red-600 text-sm font-black text-white hover:bg-red-700"
                             >
-                              −
+                              +
                             </button>
-                            <span className="min-w-[20px] text-center text-xs font-extrabold">{qty}</span>
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onAddEquipment(eq.key)}
-                          className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-black text-white transition ${
-                            qty > 0 ? "bg-red-600 hover:bg-red-700" : "bg-zinc-800 hover:bg-red-600"
-                          }`}
-                        >
-                          +
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
+                          </div>
+                        </div>
 
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
-              <div className="flex items-center justify-between text-[11px] font-bold">
-                <span>{lang === "en" ? "FREIGHT" : "ENVÍO"} ({quote.stateRule.freightOrigin})</span>
-                <span className="text-zinc-400">${quote.stateRule.ratePerMile.toFixed(2)} / mi</span>
+                        {it.modelKey === "tortilladora_maiz" && onChangeCustomExtras && (
+                          <CustomExtrasBox
+                            selectedExtras={customExtras}
+                            onChangeSelectedExtras={onChangeCustomExtras}
+                            onCatalogUpdated={onCustomExtrasCatalogUpdated}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+
+            <div className={`rounded-xl border p-3 ${cardBase}`}>
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span>
+                  {t.shipping} ({quote.stateRule.hub})
+                </span>
+                <span className="font-mono text-red-400">{formatMoneyUsd(quote.freightUsd)}</span>
               </div>
               <div className="mt-2 flex items-center gap-2">
                 <input
                   type="number"
                   min={0}
-                  placeholder="Miles"
                   value={miles || ""}
-                  onChange={(e) => setMiles(Number(e.target.value) || 0)}
-                  className="w-28 rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs font-bold text-white"
+                  onChange={(e) => setMiles(Math.max(0, Number(e.target.value) || 0))}
+                  placeholder={t.milesPlaceholder}
+                  className="w-28 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
                 />
-                <span className="text-xs font-bold">{formatMoneyUsd(quote.freightUsd)}</span>
+                <span className="text-[11px] text-zinc-400">
+                  {t.miles} · {t.standardRate}
+                </span>
               </div>
             </div>
 
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
-              <p className="text-[10px] font-bold text-zinc-400">SINK / TARJA</p>
+            <div className={`rounded-xl border p-3 ${cardBase}`}>
+              <div className="text-[10px] font-extrabold tracking-widest text-zinc-400">
+                {t.sinkLabel}
+              </div>
               <div className="mt-2 grid grid-cols-3 gap-2">
-                {([92, 74, 63] as const).map((size) => (
+                {([92, 74, 63] as const).map((sz) => (
                   <button
-                    key={size}
+                    key={sz}
                     type="button"
-                    onClick={() => onSelectSink(size)}
-                    className={`rounded-lg border py-1.5 text-xs font-extrabold ${
-                      sinkInches === size ? "border-red-500 bg-red-600/20 text-white" : "border-zinc-800 bg-zinc-950 text-zinc-400"
+                    onClick={() => onSelectSink(sz)}
+                    className={`rounded-lg border py-2 text-xs font-extrabold ${
+                      sinkInches === sz
+                        ? "border-red-600 bg-red-600 text-white"
+                        : "border-zinc-700 bg-zinc-950 text-zinc-300"
                     }`}
                   >
-                    {size}"
+                    {sz}"
                   </button>
                 ))}
               </div>
+              <p className="mt-2 text-[10px] leading-relaxed text-zinc-400">{t.sinkDiscountNote}</p>
+            </div>
+          </div>
+        )}
+
+        {step === 4 && (
+          <div className="space-y-4">
+            <h3 className="text-base font-extrabold">{t.paymentTitle}</h3>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPaymentMode("cash")}
+                className={`rounded-xl border p-3 text-left ${
+                  paymentMode === "cash"
+                    ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
+                    : cardBase
+                }`}
+              >
+                <div className="text-xs font-black">{t.cash}</div>
+                <div className="mt-1 font-mono text-xs text-zinc-400">
+                  {formatMoneyUsd(quote.totalCash)}
+                </div>
+              </button>
+              <button
+                type="button"
+                disabled={!quote.rent2OwnEligible}
+                onClick={() => setPaymentMode("rent2own")}
+                className={`rounded-xl border p-3 text-left ${
+                  paymentMode === "rent2own"
+                    ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
+                    : cardBase
+                } disabled:cursor-not-allowed disabled:opacity-40`}
+              >
+                <div className="text-xs font-black">{t.rent2Own}</div>
+                <div className="mt-1 font-mono text-xs text-red-400">
+                  {quote.rent2OwnEligible
+                    ? `${formatMoneyUsd(quote.financedAmount)} ${t.financed.toLowerCase()}`
+                    : t.notAvailableInState}
+                </div>
+              </button>
             </div>
 
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
-              <p className="text-[10px] font-bold tracking-wider text-zinc-400">{t.paymentMethod}</p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMode("cash")}
-                  className={`rounded-lg border p-2.5 text-left ${
-                    paymentMode === "cash" ? "border-red-500 bg-red-600/15" : "border-zinc-800 bg-zinc-950"
-                  }`}
-                >
-                  <div className="text-xs font-bold">{t.cash}</div>
-                  <div className="text-[10px] text-zinc-400">{lang === "en" ? "Full payment" : "Pago total"}</div>
-                </button>
-                <button
-                  type="button"
-                  disabled={!quote.rent2OwnEligible}
-                  onClick={() => setPaymentMode("rent2own")}
-                  className={`rounded-lg border p-2.5 text-left disabled:opacity-40 ${
-                    paymentMode === "rent2own"
-                      ? "border-red-500 bg-red-600/15"
-                      : "border-zinc-800 bg-zinc-950"
-                  }`}
-                >
-                  <div className="text-xs font-bold">Rent2Own</div>
-                  <div className="text-[10px] text-zinc-400">
-                    {quote.rent2OwnEligible ? (
-                      <>
-                        {formatMoneyUsd(quote.financedAmount)} financiado
-                        {quote.rent2OwnStateAdjustmentUsd < 0 && (
-                          <span className="block text-amber-400">
-                            Ajuste estatal: {formatMoneyUsd(quote.rent2OwnStateAdjustmentUsd)}
-                          </span>
-                        )}
-                      </>
-                    ) : quote.stateRule.rent2OwnTier === "blocked" ? (
-                      "No aplica en este estado"
-                    ) : (
-                      "Solo 10' / 12' / 14' / 16' / 20'"
-                    )}
-                  </div>
-                </button>
-              </div>
-
-              {paymentMode === "rent2own" && quote.rent2OwnEligible && (
-                <div className="mt-3 space-y-2 border-t border-zinc-800 pt-2.5">
+            {paymentMode === "rent2own" && quote.rent2OwnEligible && (
+              <div className={`space-y-2.5 rounded-xl border p-3.5 ${cardBase}`}>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-zinc-400">{t.minDownPayment}</span>
+                  <span className="font-mono font-bold">
+                    {formatMoneyUsd(quote.minDownPaymentUsd)}
+                  </span>
+                </div>
+                <div>
+                  <label className="text-[11px] font-bold text-zinc-400">
+                    {t.customDownPayment}
+                  </label>
                   <input
                     type="number"
-                    value={customDownPayment ?? ""}
-                    placeholder={String(Math.round(quote.downPaymentUsd))}
-                    onChange={(e) =>
-                      setCustomDownPayment(e.target.value ? Number(e.target.value) : undefined)
-                    }
-                    className="w-full rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs font-bold text-white"
+                    min={quote.minDownPaymentUsd}
+                    step={50}
+                    value={customDownPayment ?? quote.downPaymentUsd}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setCustomDownPayment(Number.isFinite(v) ? v : undefined);
+                    }}
+                    className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-sm font-bold text-white"
                   />
-                  <button
-                    type="button"
-                    onClick={onOpenRent2OwnTable}
-                    className="w-full rounded-lg border border-red-600/80 bg-red-600/15 py-2 text-xs font-extrabold text-red-400 hover:bg-red-600 hover:text-white"
-                  >
-                    {t.rent2OwnTable}
-                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenRent2OwnTable}
+                  className="w-full rounded-lg border border-red-600/70 bg-red-600/15 py-2 text-xs font-extrabold text-red-400 hover:bg-red-600 hover:text-white"
+                >
+                  {t.viewRent2OwnTable}
+                </button>
+              </div>
+            )}
+
+            <div className={`space-y-2.5 rounded-xl border p-3.5 ${cardBase}`}>
+              <div className="text-[11px] font-extrabold tracking-wider text-zinc-400">
+                {t.clientData}
+              </div>
+              <input
+                type="text"
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+                placeholder={t.clientNamePlaceholder}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white"
+              />
+              <input
+                type="tel"
+                value={clientPhone}
+                onChange={(e) => setClientPhone(e.target.value)}
+                placeholder={t.clientPhonePlaceholder}
+                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white"
+              />
+            </div>
+
+            <div className={`rounded-xl border p-3 ${cardBase}`}>
+              <button
+                type="button"
+                onClick={() => setShowSellerControls((s) => !s)}
+                className="flex w-full items-center justify-between text-xs font-bold text-zinc-300"
+              >
+                <span>{t.sellerControls}</span>
+                <span>{showSellerControls ? "−" : "+"}</span>
+              </button>
+              {showSellerControls && (
+                <div className="mt-3 space-y-2.5 border-t border-zinc-800 pt-3">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase text-zinc-400">
+                      {t.promo}
+                    </label>
+                    <select
+                      value={promo}
+                      onChange={(e) => setPromo(e.target.value as PromoId)}
+                      className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
+                    >
+                      <option value="none">{t.promoNone}</option>
+                      <option value="discount_2000">{t.promo2000}</option>
+                      <option value="free_ac_hood">{t.promoAcHood}</option>
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-zinc-400">
+                        {t.sellerDiscount}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={sellerDiscountUsd || ""}
+                        onChange={(e) =>
+                          setSellerDiscountUsd(Math.max(0, Number(e.target.value) || 0))
+                        }
+                        className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-bold uppercase text-zinc-400">
+                        {t.hiddenCost}
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={hiddenCostUsd || ""}
+                        onChange={(e) =>
+                          setHiddenCostUsd(Math.max(0, Number(e.target.value) || 0))
+                        }
+                        className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
-          </>
+          </div>
         )}
 
         {step === 5 && (
-          <>
-            <div>
-              <h2 className="text-xl font-extrabold">
-                {lang === "en" ? "Complete the quote" : "Completa la cotización"}
-              </h2>
-              <p className="text-xs text-zinc-400">
-                {lang === "en"
-                  ? "Client info updates the PDF preview and 3D link immediately."
-                  : "Los datos aparecen al instante en la vista previa del PDF y en el link 3D."}
-              </p>
+          <div className="space-y-3">
+            <h3 className="text-base font-extrabold">{t.summaryTitle}</h3>
+            <div className={`space-y-2 rounded-xl border p-4 text-xs ${cardBase}`}>
+              <div className="flex justify-between">
+                <span className="text-zinc-400">{t.client}</span>
+                <span className="font-bold">{clientName || "—"}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-400">{t.state}</span>
+                <span className="font-bold">{quote.stateRule.name}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-400">{t.trailer}</span>
+                <span className="font-bold">8.5 x {lengthFt} ft</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-400">{t.totalCash}</span>
+                <span className="font-mono font-black">{formatMoneyUsd(quote.totalCash)}</span>
+              </div>
+              {paymentMode === "rent2own" && quote.weeklyByTerm && (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-zinc-400">{t.downPayment}</span>
+                    <span className="font-mono font-black text-red-400">
+                      {formatMoneyUsd(quote.downPaymentUsd)}
+                    </span>
+                  </div>
+                  <div className="border-t border-zinc-800 pt-2 text-[11px] text-zinc-300">
+                    2y: <strong>${quote.weeklyByTerm.years2}/wk</strong> · 3y:{" "}
+                    <strong>${quote.weeklyByTerm.years3}/wk</strong> · 4y:{" "}
+                    <strong>${quote.weeklyByTerm.years4}/wk</strong>
+                  </div>
+                </>
+              )}
             </div>
-            <div className="space-y-3">
-              <div>
-                <label className="text-[10px] font-bold text-zinc-400">{t.clientName}</label>
-                <input
-                  type="text"
-                  value={clientName}
-                  onChange={(e) => setClientName(e.target.value)}
-                  placeholder="Ej. Luis Machado"
-                  className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold text-zinc-400">{t.clientPhone}</label>
-                <input
-                  type="tel"
-                  value={clientPhone}
-                  onChange={(e) => setClientPhone(e.target.value)}
-                  placeholder="+1 555 123 4567"
-                  className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white"
-                />
-              </div>
-              <p className="text-xs text-zinc-400">
-                {t.advisor}: <strong>Tony Sanchez</strong>
-              </p>
 
-              <div className="grid grid-cols-2 gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={onPrintPdf}
-                  className="rounded-full bg-red-600 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-red-700"
-                >
-                  {t.downloadPdf}
-                </button>
-                <button
-                  type="button"
-                  onClick={onShareWhatsApp}
-                  className="rounded-full border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-zinc-800"
-                >
-                  {t.whatsapp}
-                </button>
-              </div>
-
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={onSaveQuote}
                 disabled={isSavingQuote}
-                className="w-full rounded-full border border-emerald-600/80 bg-emerald-600/15 px-4 py-2.5 text-xs font-extrabold text-emerald-300 hover:bg-emerald-600 hover:text-white disabled:opacity-60"
+                className="rounded-lg bg-white px-3 py-2.5 text-xs font-extrabold text-black hover:bg-zinc-200 disabled:opacity-60"
               >
-                {isSavingQuote ? t.savingQuote : savedQuoteOk ? t.savedOk : t.saveQuote}
+                {savedQuoteOk ? t.savedOk : isSavingQuote ? t.saving : t.saveQuote}
               </button>
+              <button
+                type="button"
+                onClick={onPrintPdf}
+                className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-zinc-800"
+              >
+                {t.printPdf}
+              </button>
+            </div>
 
+            <button
+              type="button"
+              onClick={onShareWhatsApp}
+              className="w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-700"
+            >
+              {t.shareWhatsApp}
+            </button>
+
+            <div className={`space-y-2 rounded-xl border p-3 ${cardBase}`}>
               <button
                 type="button"
                 onClick={onGenerateShare3D}
                 disabled={isSharing3D}
-                className="w-full rounded-full bg-white px-4 py-2.5 text-xs font-extrabold text-black hover:bg-zinc-200 disabled:opacity-60"
+                className="w-full rounded-lg border border-sky-500/60 bg-sky-500/15 px-3 py-2 text-xs font-extrabold text-sky-300 hover:bg-sky-500 hover:text-black disabled:opacity-60"
               >
-                {isSharing3D ? t.saving3D : t.share3D}
+                {isSharing3D ? "Generando enlace 3D..." : "Compartir vista 3D"}
               </button>
-
               {share3DUrl && (
-                <div className="rounded-xl border border-zinc-700 bg-zinc-950 p-3">
-                  <div className="flex items-center justify-between text-[10px] font-bold tracking-widest text-zinc-400">
-                    <span>3D VIEW LINK</span>
-                    <div className="flex items-center gap-2">
-                      <a
-                        href={share3DUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded bg-zinc-800 px-2 py-0.5 text-[10px] font-extrabold text-sky-400"
-                      >
-                        OPEN
-                      </a>
-                      <button
-                        type="button"
-                        onClick={onCopyShare3D}
-                        className="font-extrabold text-white hover:text-red-400"
-                      >
-                        {copiedShare3D ? "COPIED ✓" : "COPY"}
-                      </button>
-                    </div>
-                  </div>
-                  <a
-                    href={share3DUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-1.5 block break-all font-mono text-[10px] text-sky-400 underline"
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    readOnly
+                    value={share3DUrl}
+                    className="w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-[10px] text-zinc-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={onCopyShare3D}
+                    className="w-full rounded bg-zinc-800 py-1.5 text-[11px] font-bold text-white hover:bg-zinc-700"
                   >
-                    {share3DUrl}
-                  </a>
+                    {copiedShare3D ? "¡Enlace 3D copiado!" : "Copiar enlace 3D"}
+                  </button>
                 </div>
               )}
-
-              {quote.rent2OwnEligible && (
-                <button
-                  type="button"
-                  onClick={onOpenRent2OwnTable}
-                  className="w-full rounded-full border border-red-600/80 bg-transparent px-3 py-2.5 text-xs font-extrabold text-red-400 hover:bg-red-600 hover:text-white"
-                >
-                  {t.rent2OwnTable}
-                </button>
-              )}
             </div>
-          </>
+          </div>
         )}
       </div>
 
-      <div className={`flex shrink-0 items-center justify-between border-t px-5 py-3 ${isLight ? "border-slate-200 bg-white" : "border-zinc-800 bg-[#0f1013]"}`}>
+      <div className="flex items-center justify-between border-t border-zinc-800 px-5 py-3">
         <button
           type="button"
           disabled={step === 1}
-          onClick={() => setStep((step - 1) as QuoteStep)}
-          className="rounded-full border border-zinc-700 px-4 py-2 text-xs font-bold disabled:opacity-30"
+          onClick={() => setStep((s) => Math.max(1, s - 1) as QuoteStep)}
+          className="rounded-lg border border-zinc-700 px-4 py-2 text-xs font-bold text-zinc-300 hover:bg-zinc-800 disabled:opacity-30"
         >
           {t.back}
         </button>
         {step < 5 ? (
           <button
             type="button"
-            onClick={() => setStep((step + 1) as QuoteStep)}
-            className="rounded-full bg-white px-5 py-2 text-xs font-extrabold text-black hover:bg-zinc-200"
+            onClick={() => setStep((s) => Math.min(5, s + 1) as QuoteStep)}
+            className="rounded-lg bg-red-600 px-5 py-2 text-xs font-extrabold text-white hover:bg-red-700"
           >
-            {step === 4 ? t.generateQuote : t.continue}
+            {t.next}
           </button>
         ) : (
           <button
             type="button"
-            onClick={() => setStep(4)}
-            className="rounded-full border border-zinc-700 px-4 py-2 text-xs font-bold"
+            onClick={onPrintPdf}
+            className="rounded-lg bg-red-600 px-5 py-2 text-xs font-extrabold text-white hover:bg-red-700"
           >
-            {t.backToEquip}
+            {t.printPdf}
           </button>
         )}
       </div>
