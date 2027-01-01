@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "./supabase";
 
 export interface PricingRow {
   key: string;
@@ -9,29 +9,9 @@ export interface PricingRow {
   updated_by?: string | null;
 }
 
-const db = supabase as unknown as {
-  from: (table: string) => {
-    select: (cols: string) => {
-      order: (
-        col: string,
-        opts: { ascending: boolean },
-      ) => {
-        order: (
-          col: string,
-          opts: { ascending: boolean },
-        ) => Promise<{ data: Record<string, unknown>[] | null; error: unknown }>;
-      };
-    };
-    upsert: (
-      values: Record<string, unknown>,
-      opts: { onConflict: string },
-    ) => Promise<{ error: unknown }>;
-  };
-};
-
 export async function fetchPricingRows(): Promise<PricingRow[]> {
   try {
-    const { data, error } = await db
+    const { data, error } = await supabase
       .from("pricing_config")
       .select("key, label, category, amount_usd, updated_at, updated_by")
       .order("category", { ascending: true })
@@ -69,7 +49,7 @@ export async function upsertPricingRow(row: {
   category: string;
   amount_usd: number;
 }): Promise<void> {
-  const { error } = await db.from("pricing_config").upsert(
+  const { error } = await supabase.from("pricing_config").upsert(
     {
       key: row.key,
       label: row.label,
@@ -80,9 +60,7 @@ export async function upsertPricingRow(row: {
     { onConflict: "key" },
   );
 
-  if (error) {
-    throw error instanceof Error ? error : new Error("No se pudo guardar el precio.");
-  }
+  if (error) throw error;
 }
 
 export async function signInOwner(email: string, password: string) {
