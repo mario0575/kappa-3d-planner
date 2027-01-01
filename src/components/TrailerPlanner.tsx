@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { TrailerViewer3D } from "./TrailerViewer3D";
 import { ProductionPlanModal } from "./ProductionPlanModal";
 import { AdminPricingModal } from "./AdminPricingModal";
+import { CustomExtrasBox, type SelectedExtraLine } from "./CustomExtrasBox";
 import { fetchPricingOverrides } from "../lib/pricing-overrides";
 import {
   CASH_EQUIPMENT_USD,
@@ -482,6 +483,7 @@ export function TrailerPlanner() {
   const [showProductionPlan, setShowProductionPlan] = useState<boolean>(false);
   const [showAdminPricing, setShowAdminPricing] = useState<boolean>(false);
   const [pricingOverrides, setPricingOverrides] = useState<Record<string, number>>({});
+  const [customExtras, setCustomExtras] = useState<SelectedExtraLine[]>([]);
   const [isSavingQuote, setIsSavingQuote] = useState<boolean>(false);
   const [savedQuoteOk, setSavedQuoteOk] = useState<boolean>(false);
 
@@ -700,6 +702,17 @@ export function TrailerPlanner() {
       }
     }
     grouped.forEach((v) => lines.push(v));
+
+    for (const extra of customExtras) {
+      if (extra.qty <= 0) continue;
+      const overridePrice = pricingOverrides[extra.key];
+      lines.push({
+        qty: extra.qty,
+        name: `${extra.label} (Extra)`,
+        unitUsd: typeof overridePrice === "number" ? overridePrice : extra.priceUsd,
+      });
+    }
+
     if (quote.promoDiscountCash > 0) {
       lines.push({ qty: 1, name: "Promoción ($2,000 USD Discount)", unitUsd: -quote.promoDiscountCash });
     }
@@ -707,14 +720,18 @@ export function TrailerPlanner() {
       lines.push({ qty: 1, name: "Descuento del Vendedor", unitUsd: -sellerDiscountUsd });
     }
     return lines;
-  }, [length, trailerType, stateCode, quote, hiddenCostUsd, userEquipment, sellerDiscountUsd, pricingOverrides]);
+  }, [length, trailerType, stateCode, quote, hiddenCostUsd, userEquipment, customExtras, sellerDiscountUsd, pricingOverrides]);
 
   const effectiveTotalCash = useMemo(() => {
     const hasOverride = Object.keys(pricingOverrides).length > 0;
-    if (!hasOverride) return quote.totalCash;
+    const extrasSum = customExtras.reduce((acc, ex) => {
+      const unit = typeof pricingOverrides[ex.key] === "number" ? pricingOverrides[ex.key] : ex.priceUsd;
+      return acc + unit * ex.qty;
+    }, 0);
+    if (!hasOverride) return Math.max(0, Number((quote.totalCash + extrasSum).toFixed(2)));
     const itemsSum = pdfLineItems.reduce((acc, li) => acc + li.unitUsd * li.qty, 0);
     return Math.max(0, Number((itemsSum + quote.freightUsd).toFixed(2)));
-  }, [pricingOverrides, pdfLineItems, quote.totalCash, quote.freightUsd]);
+  }, [pricingOverrides, customExtras, pdfLineItems, quote.totalCash, quote.freightUsd]);
 
   const hoodZones = useMemo(() => {
     const zones: { side: "back" | "front"; x: number; w: number; d: number }[] = [];
@@ -877,7 +894,8 @@ export function TrailerPlanner() {
           clientPhone,
           windows,
           items,
-        },
+          customExtras,
+        } as SavedQuoteRecord["payload"],
       });
       setSavedQuotes((prev) => [rec, ...prev.filter((q) => q.id !== rec.id)]);
       setSavedQuoteOk(true);
@@ -888,7 +906,7 @@ export function TrailerPlanner() {
   }
 
   function handleLoadQuote(rec: SavedQuoteRecord) {
-    const p = rec.payload;
+    const p = rec.payload as SavedQuoteRecord["payload"] & { customExtras?: SelectedExtraLine[] };
     setStateCode(p.stateCode || rec.state_code);
     setTrailerType(p.trailerType || rec.trailer_type);
     setLength(p.length || rec.length_ft);
@@ -901,6 +919,7 @@ export function TrailerPlanner() {
     setCustomDownPayment(p.customDownPayment);
     setClientName(p.clientName || rec.client_name);
     setClientPhone(p.clientPhone || rec.client_phone || "");
+    setCustomExtras(Array.isArray(p.customExtras) ? p.customExtras : []);
     if (Array.isArray(p.windows) && p.windows.length) setWindows(p.windows as WindowPlacement[]);
     if (Array.isArray(p.items) && p.items.length) setItems(p.items as Equipment[]);
     setShare3DUrl(null);
@@ -925,6 +944,7 @@ export function TrailerPlanner() {
     setCustomDownPayment(undefined);
     setClientName("");
     setClientPhone("");
+    setCustomExtras([]);
     setShare3DUrl(null);
     setSelectedId(null);
     setItems(createInitialItems(16, "kitchen"));
@@ -2103,7 +2123,7 @@ export function TrailerPlanner() {
             isLight ? "border-slate-200" : "border-zinc-800"
           }`}
         >
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
             <QuoteStepperPanel
               step={step}
               setStep={setStep}
@@ -2149,6 +2169,16 @@ export function TrailerPlanner() {
               lang={lang}
               theme={theme}
             />
+
+            <div className="px-5 pb-4">
+              <CustomExtrasBox
+                selectedExtras={customExtras}
+                onChangeSelectedExtras={setCustomExtras}
+                onCatalogUpdated={(map) =>
+                  setPricingOverrides((prev) => ({ ...map, ...prev }))
+                }
+              />
+            </div>
           </div>
           {step === 5 && (
             <div className="shrink-0 border-t border-zinc-800 bg-[#0f1013] px-5 py-3">
