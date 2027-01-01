@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { TrailerViewer3D } from "./TrailerViewer3D";
 import { ProductionPlanModal } from "./ProductionPlanModal";
+import { AdminPricingModal } from "./AdminPricingModal";
+import { fetchPricingOverrides } from "../lib/pricing-overrides";
 import {
   CASH_EQUIPMENT_USD,
   PaymentMode,
@@ -340,7 +342,6 @@ function canPlace(
   }
   if (candidate.placement === "wall") return true;
 
-  // Regla sanitaria estricta de la tarja (CA/WA: 2.0 ft, resto de EE. UU.: 1.5 ft)
   const sinkClearance = getSinkClearanceFt(sinkRule);
   const hitsSink = candidate.type?.startsWith("sink")
     ? others.some(
@@ -479,6 +480,8 @@ export function TrailerPlanner() {
   const [savedQuotes, setSavedQuotes] = useState<SavedQuoteRecord[]>([]);
   const [showSavedModal, setShowSavedModal] = useState<boolean>(false);
   const [showProductionPlan, setShowProductionPlan] = useState<boolean>(false);
+  const [showAdminPricing, setShowAdminPricing] = useState<boolean>(false);
+  const [pricingOverrides, setPricingOverrides] = useState<Record<string, number>>({});
   const [isSavingQuote, setIsSavingQuote] = useState<boolean>(false);
   const [savedQuoteOk, setSavedQuoteOk] = useState<boolean>(false);
 
@@ -543,6 +546,10 @@ export function TrailerPlanner() {
 
   useEffect(() => {
     listSavedQuotes().then(setSavedQuotes).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetchPricingOverrides().then(setPricingOverrides).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -646,29 +653,49 @@ export function TrailerPlanner() {
 
   const pdfLineItems = useMemo<QuoteLineItem[]>(() => {
     const isCaOrWaBadgeState = stateCode === "CA" || stateCode === "WA";
+    const trailerOverride = pricingOverrides[`trailer_${length}_cash`];
+    const badgeOverride = pricingOverrides["ca_badge_usd"];
+    const fireOverride = pricingOverrides["fire_supp_usd"];
+
     const lines: QuoteLineItem[] = [
       {
         qty: 1,
         name: `8.5 x ${length}' Enclosed Kitchen Ready (${trailerType === "snow_cone" ? "Snowcone" : "Estándar"})`,
-        unitUsd: quote.cashTrailerBase - quote.snowconeDiscount + hiddenCostUsd,
+        unitUsd:
+          typeof trailerOverride === "number"
+            ? trailerOverride + hiddenCostUsd
+            : quote.cashTrailerBase - quote.snowconeDiscount + hiddenCostUsd,
       },
     ];
     if (quote.fireSuppressionCash > 0 && !isCaOrWaBadgeState) {
-      lines.push({ qty: 1, name: "Sistema Contra Incendios", unitUsd: quote.fireSuppressionCash });
+      lines.push({
+        qty: 1,
+        name: "Sistema Contra Incendios",
+        unitUsd: typeof fireOverride === "number" ? fireOverride : quote.fireSuppressionCash,
+      });
     }
     if (quote.caWaBadgeCash > 0) {
-      lines.push({ qty: 1, name: "Insignia California / WA (HCD)", unitUsd: quote.caWaBadgeCash });
+      lines.push({
+        qty: 1,
+        name: "Insignia California / WA (HCD)",
+        unitUsd: typeof badgeOverride === "number" ? badgeOverride : quote.caWaBadgeCash,
+      });
     }
     const grouped = new Map<string, { qty: number; name: string; unitUsd: number }>();
     for (const item of userEquipment) {
       const prev = grouped.get(item.modelKey);
+      const overridePrice = pricingOverrides[item.modelKey];
+      const unitUsd =
+        typeof overridePrice === "number"
+          ? overridePrice
+          : (CASH_EQUIPMENT_USD[item.modelKey] ?? 0);
       if (prev) {
         prev.qty += 1;
       } else {
         grouped.set(item.modelKey, {
           qty: 1,
           name: item.name,
-          unitUsd: CASH_EQUIPMENT_USD[item.modelKey] ?? 0,
+          unitUsd,
         });
       }
     }
@@ -680,7 +707,7 @@ export function TrailerPlanner() {
       lines.push({ qty: 1, name: "Descuento del Vendedor", unitUsd: -sellerDiscountUsd });
     }
     return lines;
-  }, [length, trailerType, stateCode, quote, hiddenCostUsd, userEquipment, sellerDiscountUsd]);
+  }, [length, trailerType, stateCode, quote, hiddenCostUsd, userEquipment, sellerDiscountUsd, pricingOverrides]);
 
   const hoodZones = useMemo(() => {
     const zones: { side: "back" | "front"; x: number; w: number; d: number }[] = [];
@@ -1085,7 +1112,6 @@ export function TrailerPlanner() {
       const nextY = clamp(snap(rawCenterY - nextH / 2, snapStep), 0, Math.max(0, TRAILER_WIDTH - nextH));
 
       setItems((prev) => {
-        // Imán automático entre equipos (excluye la tarja para respetar su margen sanitario)
         if (item.placement !== "wall") {
           const targets = prev.filter(
             (o) =>
@@ -1707,6 +1733,15 @@ export function TrailerPlanner() {
           >
             {t.reset}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setShowAdminPricing(true)}
+            className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs font-bold text-zinc-300 hover:bg-zinc-800"
+            title="Admin Precios"
+          >
+            ⚙ Precios
+          </button>
         </div>
       </header>
 
@@ -2221,6 +2256,12 @@ export function TrailerPlanner() {
           </div>
         </div>
       )}
+
+      <AdminPricingModal
+        open={showAdminPricing}
+        onClose={() => setShowAdminPricing(false)}
+        onSaved={(map) => setPricingOverrides(map)}
+      />
 
       <Rent2OwnSheetModal
         open={showRent2OwnModal}
