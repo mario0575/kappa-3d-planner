@@ -60,6 +60,27 @@ export async function upsertPricingRow(row: {
   category: string;
   amount_usd: number;
 }): Promise<void> {
+  await upsertPricingRowsBatch([row]);
+}
+
+export async function upsertPricingRowsBatch(
+  rows: {
+    key: string;
+    label: string;
+    category: string;
+    amount_usd: number;
+  }[],
+): Promise<void> {
+  if (!rows.length) return;
+  const now = new Date().toISOString();
+  const payload = rows.map((r) => ({
+    key: r.key,
+    label: r.label,
+    category: r.category,
+    amount_usd: r.amount_usd,
+    updated_at: now,
+  }));
+
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/pricing_config?on_conflict=key`,
     {
@@ -68,13 +89,7 @@ export async function upsertPricingRow(row: {
         ...getHeaders(true),
         Prefer: "resolution=merge-duplicates,return=minimal",
       },
-      body: JSON.stringify({
-        key: row.key,
-        label: row.label,
-        category: row.category,
-        amount_usd: row.amount_usd,
-        updated_at: new Date().toISOString(),
-      }),
+      body: JSON.stringify(payload),
     },
   );
   if (!res.ok) {
