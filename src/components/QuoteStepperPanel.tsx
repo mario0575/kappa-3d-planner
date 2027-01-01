@@ -1,7 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import {
   CASH_EQUIPMENT_USD,
-  FINANCED_EQUIPMENT_USD,
   FINANCED_STATE_RULES,
   type KappaQuoteBreakdown,
   type PaymentMode,
@@ -377,10 +376,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                   </div>
                   {filtered.map((it) => {
                     const qty = equipmentCounts[it.modelKey] ?? 0;
-                    const price =
-                      paymentMode === "rent2own"
-                        ? (FINANCED_EQUIPMENT_USD[it.modelKey] ?? CASH_EQUIPMENT_USD[it.modelKey] ?? 0)
-                        : (CASH_EQUIPMENT_USD[it.modelKey] ?? 0);
+                    const price = CASH_EQUIPMENT_USD[it.modelKey] ?? 0;
                     return (
                       <div key={it.modelKey} className="space-y-2">
                         <div
