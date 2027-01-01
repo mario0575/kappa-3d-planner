@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { TrailerViewer3D } from "./TrailerViewer3D";
 import { ProductionPlanModal } from "./ProductionPlanModal";
 import { AdminPricingModal } from "./AdminPricingModal";
-import { CustomExtrasBox, type SelectedExtraLine } from "./CustomExtrasBox";
+import { type SelectedExtraLine } from "./CustomExtrasBox";
 import { fetchPricingOverrides } from "../lib/pricing-overrides";
 import {
   CASH_EQUIPMENT_USD,
@@ -2119,11 +2119,11 @@ export function TrailerPlanner() {
         </main>
 
         <aside
-          className={`flex h-full flex-col overflow-hidden border-l print:hidden ${
+          className={`flex h-full min-w-0 flex-col overflow-hidden border-l print:hidden ${
             isLight ? "border-slate-200" : "border-zinc-800"
           }`}
         >
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
+          <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
             <QuoteStepperPanel
               step={step}
               setStep={setStep}
@@ -2155,6 +2155,11 @@ export function TrailerPlanner() {
               onAddEquipment={addEquipmentByModelKey}
               onRemoveEquipment={removeEquipmentByModelKey}
               equipmentCounts={equipmentCounts}
+              customExtras={customExtras}
+              onChangeCustomExtras={setCustomExtras}
+              onCustomExtrasCatalogUpdated={(map) =>
+                setPricingOverrides((prev) => ({ ...map, ...prev }))
+              }
               onPrintPdf={() => window.print()}
               onShareWhatsApp={handleShareWhatsApp}
               onSaveQuote={handleSaveQuote}
@@ -2169,16 +2174,6 @@ export function TrailerPlanner() {
               lang={lang}
               theme={theme}
             />
-
-            <div className="px-5 pb-4">
-              <CustomExtrasBox
-                selectedExtras={customExtras}
-                onChangeSelectedExtras={setCustomExtras}
-                onCatalogUpdated={(map) =>
-                  setPricingOverrides((prev) => ({ ...map, ...prev }))
-                }
-              />
-            </div>
           </div>
           {step === 5 && (
             <div className="shrink-0 border-t border-zinc-800 bg-[#0f1013] px-5 py-3">
