@@ -8,7 +8,6 @@ import {
   type PromoId,
   formatMoneyUsd,
 } from "../lib/kappa-quote";
-import { COPY, type Lang } from "../lib/i18n";
 import { CustomExtrasBox, type SelectedExtraLine } from "./CustomExtrasBox";
 
 export type QuoteStep = 1 | 2 | 3 | 4 | 5;
@@ -137,7 +136,7 @@ interface QuoteStepperPanelProps {
   onCopyShare3D: () => void;
   copiedShare3D: boolean;
   isSharing3D: boolean;
-  lang: Lang;
+  lang: "es" | "en";
   theme: "dark" | "light";
 }
 
@@ -191,18 +190,14 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
     theme,
   } = props;
 
-  const t = COPY[lang];
+  const isEn = lang === "en";
   const isLight = theme === "light";
   const [searchEq, setSearchEq] = useState("");
   const [showSellerControls, setShowSellerControls] = useState(false);
 
-  const stepLabels = [
-    t.stepState,
-    t.stepLength,
-    t.stepEquipment,
-    t.stepPayment,
-    t.stepSummary,
-  ];
+  const stepLabels = isEn
+    ? ["STATE", "TRAILER", "EQUIPMENT", "PAYMENT", "SUMMARY"]
+    : ["ESTADO", "TRAILA", "EQUIPO", "PAGO", "RESUMEN"];
 
   const cardBase = isLight
     ? "border-slate-200 bg-white text-slate-900"
@@ -217,7 +212,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
       <div className="border-b border-zinc-800/80 px-5 pt-4 pb-3">
         <div className="flex items-center justify-between text-[11px] font-bold tracking-wider text-zinc-400">
           <span>
-            {t.stepOf} 0{step} {t.of} 05
+            {isEn ? "STEP" : "PASO"} 0{step} {isEn ? "OF" : "DE"} 05
           </span>
           <span className="text-red-500">{stepLabels[step - 1]}</span>
         </div>
@@ -240,8 +235,14 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
         {step === 1 && (
           <div className="space-y-3">
             <div>
-              <h3 className="text-base font-extrabold">{t.configureTitle}</h3>
-              <p className="text-xs text-zinc-400">{t.selectStateHint}</p>
+              <h3 className="text-base font-extrabold">
+                {isEn ? "Configure Your Kappa Food Trailer" : "Configura Tu Kappa Food Trailer"}
+              </h3>
+              <p className="text-xs text-zinc-400">
+                {isEn
+                  ? "Select the state where the trailer will operate."
+                  : "Selecciona el estado donde operará la traila."}
+              </p>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {FINANCED_STATE_RULES.map((st) => {
@@ -261,7 +262,9 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                     <div className="mt-0.5 text-[10px] text-zinc-400">
                       {st.code}{" "}
                       {!st.rent2OwnEligible && (
-                        <span className="text-amber-400">· {t.cashOnly}</span>
+                        <span className="text-amber-400">
+                          · {isEn ? "Cash only" : "Solo contado"}
+                        </span>
                       )}
                     </div>
                   </button>
@@ -274,38 +277,59 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-base font-extrabold">{t.trailerTypeTitle}</h3>
-              <p className="text-xs text-zinc-400">{t.trailerTypeHint}</p>
+              <h3 className="text-base font-extrabold">
+                {isEn ? "Trailer Type" : "Tipo de Traila"}
+              </h3>
+              <p className="text-xs text-zinc-400">
+                {isEn ? "Choose the trailer type to configure." : "Elige el tipo de traila a configurar."}
+              </p>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-2.5">
               <button
                 type="button"
                 onClick={() => onSelectKind("kitchen")}
-                className={`rounded-xl border p-3 text-left ${
+                className={`w-full rounded-xl border p-3.5 text-left ${
                   trailerKind === "kitchen"
                     ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
                     : cardBase
                 }`}
               >
-                <div className="text-xs font-black">{t.standardKitchen}</div>
-                <div className="mt-1 text-[11px] text-zinc-400">{t.standardKitchenDesc}</div>
+                <div className="text-xs font-black">
+                  {isEn ? "Standard Trailer" : "Traila Estándar"}
+                </div>
+                <div className="mt-1 text-[11px] text-zinc-400">
+                  {isEn
+                    ? "Complete commercial kitchen build with gas & fire suppression."
+                    : "Construcción de cocina comercial completa con sistema de gas y contra incendios."}
+                </div>
               </button>
               <button
                 type="button"
                 onClick={() => onSelectKind("snow_cone")}
-                className={`rounded-xl border p-3 text-left ${
+                className={`w-full rounded-xl border p-3.5 text-left ${
                   trailerKind === "snow_cone"
                     ? "border-red-600 bg-red-600/15 ring-1 ring-red-600"
                     : cardBase
                 }`}
               >
-                <div className="text-xs font-black">{t.snowCone}</div>
-                <div className="mt-1 text-[11px] text-emerald-400">{t.snowConeDesc}</div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black">Snowcone Trailer</span>
+                  <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-black text-white">
+                    $1,000 MENOS
+                  </span>
+                </div>
+                <div className="mt-1 text-[11px] text-zinc-400">
+                  {isEn
+                    ? "No gas or fire suppression system."
+                    : "Sin sistema de gas ni contra incendios."}
+                </div>
               </button>
             </div>
 
             <div>
-              <div className="mb-2 text-xs font-bold text-zinc-400">{t.lengthLabel}</div>
+              <div className="mb-2 text-xs font-bold text-zinc-400">
+                {isEn ? "Trailer Length" : "Largo de la Traila"}
+              </div>
               <div className="grid grid-cols-4 gap-2">
                 {LENGTH_OPTIONS.map((ft) => (
                   <button
@@ -329,12 +353,14 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
         {step === 3 && (
           <div className="space-y-4">
             <div>
-              <h3 className="text-base font-extrabold">{t.equipmentTitle}</h3>
+              <h3 className="text-base font-extrabold">
+                {isEn ? "Select Equipment" : "Selecciona Equipo"}
+              </h3>
               <input
                 type="text"
                 value={searchEq}
                 onChange={(e) => setSearchEq(e.target.value)}
-                placeholder={t.searchEquipment}
+                placeholder={isEn ? "Search equipment..." : "Buscar equipo..."}
                 className="mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-500"
               />
             </div>
@@ -406,7 +432,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
             <div className={`rounded-xl border p-3 ${cardBase}`}>
               <div className="flex items-center justify-between text-xs font-bold">
                 <span>
-                  {t.shipping} ({quote.stateRule.hub})
+                  {isEn ? "SHIPPING" : "ENVÍO"} ({quote.stateRule.hub})
                 </span>
                 <span className="font-mono text-red-400">{formatMoneyUsd(quote.freightUsd)}</span>
               </div>
@@ -416,18 +442,16 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                   min={0}
                   value={miles || ""}
                   onChange={(e) => setMiles(Math.max(0, Number(e.target.value) || 0))}
-                  placeholder={t.milesPlaceholder}
+                  placeholder="Miles"
                   className="w-28 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
                 />
-                <span className="text-[11px] text-zinc-400">
-                  {t.miles} · {t.standardRate}
-                </span>
+                <span className="text-[11px] text-zinc-400">$2.30 / mi</span>
               </div>
             </div>
 
             <div className={`rounded-xl border p-3 ${cardBase}`}>
               <div className="text-[10px] font-extrabold tracking-widest text-zinc-400">
-                {t.sinkLabel}
+                SINK / TARJA
               </div>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {([92, 74, 63] as const).map((sz) => (
@@ -445,14 +469,15 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-[10px] leading-relaxed text-zinc-400">{t.sinkDiscountNote}</p>
             </div>
           </div>
         )}
 
         {step === 4 && (
           <div className="space-y-4">
-            <h3 className="text-base font-extrabold">{t.paymentTitle}</h3>
+            <h3 className="text-base font-extrabold">
+              {isEn ? "Payment Method" : "Forma de Pago"}
+            </h3>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -463,7 +488,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                     : cardBase
                 }`}
               >
-                <div className="text-xs font-black">{t.cash}</div>
+                <div className="text-xs font-black">{isEn ? "Cash" : "Contado"}</div>
                 <div className="mt-1 font-mono text-xs text-zinc-400">
                   {formatMoneyUsd(quote.totalCash)}
                 </div>
@@ -478,11 +503,13 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                     : cardBase
                 } disabled:cursor-not-allowed disabled:opacity-40`}
               >
-                <div className="text-xs font-black">{t.rent2Own}</div>
+                <div className="text-xs font-black">Rent2Own</div>
                 <div className="mt-1 font-mono text-xs text-red-400">
                   {quote.rent2OwnEligible
-                    ? `${formatMoneyUsd(quote.financedAmount)} ${t.financed.toLowerCase()}`
-                    : t.notAvailableInState}
+                    ? `${formatMoneyUsd(quote.financedAmount)} ${isEn ? "financed" : "financiado"}`
+                    : isEn
+                      ? "Not available"
+                      : "No disponible"}
                 </div>
               </button>
             </div>
@@ -490,14 +517,16 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
             {paymentMode === "rent2own" && quote.rent2OwnEligible && (
               <div className={`space-y-2.5 rounded-xl border p-3.5 ${cardBase}`}>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-zinc-400">{t.minDownPayment}</span>
+                  <span className="text-zinc-400">
+                    {isEn ? "Minimum Down Payment" : "Enganche mínimo"}
+                  </span>
                   <span className="font-mono font-bold">
                     {formatMoneyUsd(quote.minDownPaymentUsd)}
                   </span>
                 </div>
                 <div>
                   <label className="text-[11px] font-bold text-zinc-400">
-                    {t.customDownPayment}
+                    {isEn ? "Custom Down Payment" : "Enganche personalizado"}
                   </label>
                   <input
                     type="number"
@@ -516,27 +545,27 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                   onClick={onOpenRent2OwnTable}
                   className="w-full rounded-lg border border-red-600/70 bg-red-600/15 py-2 text-xs font-extrabold text-red-400 hover:bg-red-600 hover:text-white"
                 >
-                  {t.viewRent2OwnTable}
+                  {isEn ? "View Rent2Own Table" : "Tabla Rent2Own"}
                 </button>
               </div>
             )}
 
             <div className={`space-y-2.5 rounded-xl border p-3.5 ${cardBase}`}>
               <div className="text-[11px] font-extrabold tracking-wider text-zinc-400">
-                {t.clientData}
+                {isEn ? "CLIENT INFO" : "DATOS DEL CLIENTE"}
               </div>
               <input
                 type="text"
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
-                placeholder={t.clientNamePlaceholder}
+                placeholder={isEn ? "Client name" : "Nombre del cliente"}
                 className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white"
               />
               <input
                 type="tel"
                 value={clientPhone}
                 onChange={(e) => setClientPhone(e.target.value)}
-                placeholder={t.clientPhonePlaceholder}
+                placeholder={isEn ? "WhatsApp / Phone" : "WhatsApp / Teléfono"}
                 className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-white"
               />
             </div>
@@ -547,29 +576,27 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                 onClick={() => setShowSellerControls((s) => !s)}
                 className="flex w-full items-center justify-between text-xs font-bold text-zinc-300"
               >
-                <span>{t.sellerControls}</span>
+                <span>{isEn ? "Seller Adjustments" : "Ajustes del Vendedor"}</span>
                 <span>{showSellerControls ? "−" : "+"}</span>
               </button>
               {showSellerControls && (
                 <div className="mt-3 space-y-2.5 border-t border-zinc-800 pt-3">
                   <div>
-                    <label className="text-[10px] font-bold uppercase text-zinc-400">
-                      {t.promo}
-                    </label>
+                    <label className="text-[10px] font-bold uppercase text-zinc-400">Promo</label>
                     <select
                       value={promo}
                       onChange={(e) => setPromo(e.target.value as PromoId)}
                       className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-white"
                     >
-                      <option value="none">{t.promoNone}</option>
-                      <option value="discount_2000">{t.promo2000}</option>
-                      <option value="free_ac_hood">{t.promoAcHood}</option>
+                      <option value="none">{isEn ? "None" : "Ninguna"}</option>
+                      <option value="discount_2000">$2,000 USD Discount</option>
+                      <option value="free_ac_hood">Free A/C + Hood</option>
                     </select>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="text-[10px] font-bold uppercase text-zinc-400">
-                        {t.sellerDiscount}
+                        {isEn ? "Discount ($)" : "Descuento ($)"}
                       </label>
                       <input
                         type="number"
@@ -583,7 +610,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                     </div>
                     <div>
                       <label className="text-[10px] font-bold uppercase text-zinc-400">
-                        {t.hiddenCost}
+                        {isEn ? "Extra Cost ($)" : "Costo oculto ($)"}
                       </label>
                       <input
                         type="number"
@@ -604,28 +631,28 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
 
         {step === 5 && (
           <div className="space-y-3">
-            <h3 className="text-base font-extrabold">{t.summaryTitle}</h3>
+            <h3 className="text-base font-extrabold">{isEn ? "Quote Summary" : "Resumen"}</h3>
             <div className={`space-y-2 rounded-xl border p-4 text-xs ${cardBase}`}>
               <div className="flex justify-between">
-                <span className="text-zinc-400">{t.client}</span>
+                <span className="text-zinc-400">{isEn ? "Client" : "Cliente"}</span>
                 <span className="font-bold">{clientName || "—"}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-400">{t.state}</span>
+                <span className="text-zinc-400">{isEn ? "State" : "Estado"}</span>
                 <span className="font-bold">{quote.stateRule.name}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-400">{t.trailer}</span>
+                <span className="text-zinc-400">{isEn ? "Trailer" : "Traila"}</span>
                 <span className="font-bold">8.5 x {lengthFt} ft</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-400">{t.totalCash}</span>
+                <span className="text-zinc-400">{isEn ? "Cash Total" : "Total Contado"}</span>
                 <span className="font-mono font-black">{formatMoneyUsd(quote.totalCash)}</span>
               </div>
               {paymentMode === "rent2own" && quote.weeklyByTerm && (
                 <>
                   <div className="flex justify-between">
-                    <span className="text-zinc-400">{t.downPayment}</span>
+                    <span className="text-zinc-400">{isEn ? "Down Payment" : "Enganche"}</span>
                     <span className="font-mono font-black text-red-400">
                       {formatMoneyUsd(quote.downPaymentUsd)}
                     </span>
@@ -646,14 +673,22 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
                 disabled={isSavingQuote}
                 className="rounded-lg bg-white px-3 py-2.5 text-xs font-extrabold text-black hover:bg-zinc-200 disabled:opacity-60"
               >
-                {savedQuoteOk ? t.savedOk : isSavingQuote ? t.saving : t.saveQuote}
+                {savedQuoteOk
+                  ? isEn
+                    ? "Saved!"
+                    : "¡Guardada!"
+                  : isSavingQuote
+                    ? "..."
+                    : isEn
+                      ? "Save Quote"
+                      : "Guardar"}
               </button>
               <button
                 type="button"
                 onClick={onPrintPdf}
                 className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-zinc-800"
               >
-                {t.printPdf}
+                {isEn ? "Print / PDF" : "Imprimir / PDF"}
               </button>
             </div>
 
@@ -662,7 +697,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
               onClick={onShareWhatsApp}
               className="w-full rounded-lg bg-emerald-600 px-3 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-700"
             >
-              {t.shareWhatsApp}
+              WhatsApp
             </button>
 
             <div className={`space-y-2 rounded-xl border p-3 ${cardBase}`}>
@@ -703,15 +738,15 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
           onClick={() => setStep((s) => Math.max(1, s - 1) as QuoteStep)}
           className="rounded-lg border border-zinc-700 px-4 py-2 text-xs font-bold text-zinc-300 hover:bg-zinc-800 disabled:opacity-30"
         >
-          {t.back}
+          ← {isEn ? "Back" : "Atrás"}
         </button>
         {step < 5 ? (
           <button
             type="button"
             onClick={() => setStep((s) => Math.min(5, s + 1) as QuoteStep)}
-            className="rounded-lg bg-red-600 px-5 py-2 text-xs font-extrabold text-white hover:bg-red-700"
+            className="rounded-lg bg-white px-5 py-2 text-xs font-extrabold text-black hover:bg-zinc-200"
           >
-            {t.next}
+            {isEn ? "Continue →" : "Continuar →"}
           </button>
         ) : (
           <button
@@ -719,7 +754,7 @@ export function QuoteStepperPanel(props: QuoteStepperPanelProps) {
             onClick={onPrintPdf}
             className="rounded-lg bg-red-600 px-5 py-2 text-xs font-extrabold text-white hover:bg-red-700"
           >
-            {t.printPdf}
+            {isEn ? "Print / PDF" : "Imprimir / PDF"}
           </button>
         )}
       </div>
