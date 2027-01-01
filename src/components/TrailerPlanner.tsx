@@ -1737,7 +1737,7 @@ export function TrailerPlanner() {
           <button
             type="button"
             onClick={() => setShowAdminPricing(true)}
-            className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-xs font-bold text-zinc-300 hover:bg-zinc-800"
+            className="rounded-lg border border-amber-500/70 bg-amber-500/15 px-3 py-1.5 text-xs font-extrabold text-amber-300 hover:bg-amber-500 hover:text-black"
             title="Admin Precios"
           >
             ⚙ Precios
