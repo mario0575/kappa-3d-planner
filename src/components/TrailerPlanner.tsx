@@ -105,7 +105,7 @@ interface Shared3DPayload {
   items: { type: string; x: number; y: number; w: number; h: number; rotation: number }[];
 }
 
-const TRAILER_WIDTH = 8.5;
+export const TRAILER_WIDTH = 8.5;
 const TONGUE_ZONE_FT = 4.2;
 const SERVING_COUNTER_DEPTH_FT = 19 / 12;
 const HOOD_OVERHANG_FT = 0.5;
