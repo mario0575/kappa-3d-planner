@@ -683,23 +683,15 @@ export function TrailerPlanner() {
         unitUsd: typeof badgeOverride === "number" ? badgeOverride : quote.caWaBadgeCash,
       });
     }
+
     const grouped = new Map<string, { qty: number; name: string; unitUsd: number }>();
     for (const item of userEquipment) {
       const prev = grouped.get(item.modelKey);
       const overridePrice = pricingOverrides[item.modelKey];
       const unitUsd =
-        typeof overridePrice === "number"
-          ? overridePrice
-          : (CASH_EQUIPMENT_USD[item.modelKey] ?? 0);
-      if (prev) {
-        prev.qty += 1;
-      } else {
-        grouped.set(item.modelKey, {
-          qty: 1,
-          name: item.name,
-          unitUsd,
-        });
-      }
+        typeof overridePrice === "number" ? overridePrice : (CASH_EQUIPMENT_USD[item.modelKey] ?? 0);
+      if (prev) prev.qty += 1;
+      else grouped.set(item.modelKey, { qty: 1, name: item.name, unitUsd });
     }
     grouped.forEach((v) => lines.push(v));
 
@@ -741,15 +733,17 @@ export function TrailerPlanner() {
   ]);
 
   const effectiveTotalCash = useMemo(() => {
-    const hasOverride = Object.keys(pricingOverrides).length > 0;
-    const extrasSum = customExtras.reduce((acc, ex) => {
-      const unit = typeof pricingOverrides[ex.key] === "number" ? pricingOverrides[ex.key] : ex.priceUsd;
-      return acc + unit * ex.qty;
-    }, 0);
-    if (!hasOverride) return Math.max(0, Number((quote.totalCash + extrasSum).toFixed(2)));
-    const itemsSum = pdfLineItems.reduce((acc, li) => acc + li.unitUsd * li.qty, 0);
-    return Math.max(0, Number(itemsSum.toFixed(2)));
-  }, [pricingOverrides, customExtras, pdfLineItems, quote.totalCash]);
+    const sum = pdfLineItems.reduce((acc, li) => acc + li.unitUsd * li.qty, 0);
+    return Math.max(0, Number(sum.toFixed(2)));
+  }, [pdfLineItems]);
+
+  const quoteForDisplay = useMemo(
+    () => ({
+      ...quote,
+      totalCash: effectiveTotalCash,
+    }),
+    [quote, effectiveTotalCash],
+  );
 
   const hoodZones = useMemo(() => {
     const zones: { side: "back" | "front"; x: number; w: number; d: number }[] = [];
@@ -1804,7 +1798,7 @@ export function TrailerPlanner() {
               clientPhone={clientPhone}
               lengthFt={length}
               paymentMode={paymentMode}
-              quote={quote}
+              quote={quoteForDisplay}
               lineItems={pdfLineItems}
               plan2DSnapshot={pdfPlan2DSnapshot}
             />
@@ -2169,7 +2163,7 @@ export function TrailerPlanner() {
               setClientName={setClientName}
               clientPhone={clientPhone}
               setClientPhone={setClientPhone}
-              quote={quote}
+              quote={quoteForDisplay}
               onAddEquipment={addEquipmentByModelKey}
               onRemoveEquipment={removeEquipmentByModelKey}
               equipmentCounts={equipmentCounts}
