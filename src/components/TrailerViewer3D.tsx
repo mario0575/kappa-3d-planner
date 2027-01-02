@@ -42,7 +42,7 @@ function AcCondenserMesh({
   const condD = item.h || 1.15;
   const condH = item.heightFt || 1.85;
 
-  // Anclado a la pared exterior del lado del tirón (-X); nunca en paredes laterales
+  // Anclado únicamente a la pared exterior del tirón (-X); sin tocar paredes laterales ni trasera
   const posX = -trailerLength / 2 - WALL_THICKNESS_FT * 0.5 - condD / 2 - 0.06;
   const posZ = Math.max(
     -TRAILER_WIDTH_FT / 2 + condD / 2 + 0.35,
@@ -349,4 +349,32 @@ export function TrailerViewer3D(props: TrailerViewer3DProps) {
     canvas.addEventListener("webglcontextlost", onLost);
     canvas.addEventListener("webglcontextrestored", onRestored);
     return () => {
-      canvas.
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+    };
+  }, []);
+
+  if (contextLost) {
+    return (
+      <div className="flex h-full items-center justify-center rounded-xl border border-zinc-800 bg-[#0d1016] text-xs text-zinc-300">
+        Contexto WebGL perdido. Recarga la pestaña para restaurar la vista 3D.
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative h-full w-full overflow-hidden rounded-xl border border-zinc-800 bg-[#12141a]">
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        camera={{ fov: 42, near: 0.1, far: 250 }}
+        gl={{ antialias: true, powerPreference: "high-performance" }}
+        onCreated={({ gl }) => {
+          canvasRef.current = gl.domElement;
+        }}
+      >
+        <TrailerScene {...props} />
+      </Canvas>
+    </div>
+  );
+}
