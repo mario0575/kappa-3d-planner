@@ -1,4 +1,5 @@
-import { formatMoneyUsd, type KappaQuoteBreakdown, type PaymentMode } from "../lib/kappa-quote";
+import type { ReactNode } from "react";
+import { formatMoneyUsd, type PaymentMode } from "../lib/kappa-quote";
 
 export interface QuoteLineItem {
   qty: number;
@@ -6,14 +7,28 @@ export interface QuoteLineItem {
   unitUsd: number;
 }
 
+interface QuotePdfPreviewQuote {
+  freightUsd: number;
+  downPaymentUsd: number;
+  stateRule: {
+    name: string;
+    hub: string;
+  };
+  weeklyByTerm?: {
+    years2: number;
+    years3: number;
+    years4: number;
+  } | null;
+}
+
 interface QuotePdfPreviewProps {
   clientName: string;
   clientPhone: string;
   lengthFt: number;
   paymentMode: PaymentMode;
-  quote: KappaQuoteBreakdown;
+  quote: QuotePdfPreviewQuote;
   lineItems: QuoteLineItem[];
-  plan2DSnapshot: React.ReactNode;
+  plan2DSnapshot: ReactNode;
 }
 
 export function QuotePdfPreview({
@@ -26,8 +41,8 @@ export function QuotePdfPreview({
   plan2DSnapshot,
 }: QuotePdfPreviewProps) {
   const hasFreightLine = lineItems.some((li) => {
-    const n = li.name.toLowerCase();
-    return n.includes("envío") || n.includes("envio") || n.includes("freight");
+    const label = li.name.toLowerCase();
+    return label.includes("envío") || label.includes("envio") || label.includes("freight");
   });
 
   const effectiveLines: QuoteLineItem[] =
@@ -44,6 +59,7 @@ export function QuotePdfPreview({
 
   const subtotalUsd = effectiveLines.reduce((acc, item) => acc + item.unitUsd * item.qty, 0);
   const totalCashConEnvio = Math.max(0, Number(subtotalUsd.toFixed(2)));
+  const subtotalSinEnvio = Math.max(0, Number((totalCashConEnvio - quote.freightUsd).toFixed(2)));
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xl print:border-0 print:p-0 print:shadow-none">
@@ -108,20 +124,20 @@ export function QuotePdfPreview({
         </div>
         <div className="flex flex-col justify-between rounded-lg border border-slate-200 p-4">
           <div className="space-y-2 text-xs">
-            <div className="font-black text-slate-700">04 Forma de Pago</div>
-            <div className="font-bold">
+            <div className="font-black text-slate-700">05 Resumen</div>
+            <div className="flex justify-between">
+              <span className="text-slate-600">Subtotal Traila y Equipo</span>
+              <span className="font-mono font-bold">{formatMoneyUsd(subtotalSinEnvio)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-600">Envío ({quote.stateRule.hub})</span>
+              <span className="font-mono font-bold">{formatMoneyUsd(quote.freightUsd)}</span>
+            </div>
+            <div className="border-t border-slate-200 pt-2 font-bold">
               {paymentMode === "rent2own" ? "Rent2Own" : "Cash Purchase (Contado)"}
             </div>
-            <div className="border-t border-slate-200 pt-2">
-              <div className="text-[10px] font-bold uppercase text-slate-500">
-                Envío ({quote.stateRule.hub})
-              </div>
-              <div className="font-mono text-sm font-bold text-slate-900">
-                {formatMoneyUsd(quote.freightUsd)}
-              </div>
-            </div>
             {paymentMode === "rent2own" && quote.weeklyByTerm && (
-              <div className="border-t border-slate-200 pt-2 text-[11px] text-slate-700">
+              <div className="text-[11px] text-slate-700">
                 Enganche: <strong>{formatMoneyUsd(quote.downPaymentUsd)}</strong>
                 <br />
                 2y: <strong>${quote.weeklyByTerm.years2}/wk</strong> · 3y:{" "}
