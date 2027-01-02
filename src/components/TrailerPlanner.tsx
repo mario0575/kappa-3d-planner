@@ -155,6 +155,7 @@ export const CATALOG: CatalogItem[] = [
   { type: "stove2q", modelKey: "estufa_2q", name: "Estufa – 2 Quemadores (KHPA-12)", priority: 1, category: "Cocción", w: 1.0, h: 2.4, heightFt: 1.11, isHotGas: true, placement: "counter" },
   { type: "lp_tank", modelKey: "tanque_lp", name: "Tanque de Gas Propano (LP)", priority: 1, category: "Exterior / Extras", w: 1.5, h: 1.5, heightFt: 3.5, isHotGas: false, placement: "exterior" },
   { type: "gen_12kw", modelKey: "generador_12kw", name: "Generador 12,000W", priority: 1, category: "Exterior / Extras", w: 2.5, h: 2.0, heightFt: 2.2, isHotGas: false, placement: "exterior" },
+  { type: "ac_condenser", modelKey: "condensador_ac", name: "Condensador A/C (Minisplit)", priority: 2, category: "Exterior / Extras", w: 2.6, h: 1.15, heightFt: 1.85, isHotGas: false, placement: "exterior" },
   { type: "grill24", modelKey: "asador_2ft", name: "Asador Radiante de Gas 2 ft", priority: 2, category: "Cocción", w: 2.0, h: 2.5, heightFt: 1.25, isHotGas: true, placement: "counter" },
   { type: "griddle48", modelKey: "plancha_4ft", name: "Plancha 4 ft", priority: 2, category: "Cocción", w: 4.0, h: 2.5, heightFt: 1.27, isHotGas: true, placement: "counter" },
   { type: "bme3", modelKey: "bano_maria_bme3", name: "Baño María 3 Charolas (BME-3-120-EG)", priority: 2, category: "Caliente", w: 3.67, h: 2.53, heightFt: 2.85, isHotGas: false, placement: "floor" },
@@ -262,6 +263,20 @@ function createDefaultMinisplit(trailerLength: number): Equipment {
   };
 }
 
+function createDefaultAcCondenser(trailerLength: number): Equipment {
+  const tpl = CATALOG.find((c) => c.type === "ac_condenser")!;
+  const centeredX = Number(
+    clamp(trailerLength / 2 - tpl.w / 2, 0.5, Math.max(0.5, trailerLength - tpl.w - 0.5)).toFixed(2),
+  );
+  return {
+    ...tpl,
+    id: "default-ac-condenser",
+    x: centeredX,
+    y: Number((-tpl.h - 0.14).toFixed(2)),
+    rotation: 0,
+  };
+}
+
 function createDefaultTongueItems(trailerType: TrailerType): Equipment[] {
   const gen = CATALOG.find((c) => c.type === "gen_12kw")!;
   if (trailerType === "snow_cone") {
@@ -278,6 +293,7 @@ function createInitialItems(trailerLength: number, trailerType: TrailerType): Eq
   return [
     createSinkItem(trailerLength, 92),
     createDefaultMinisplit(trailerLength),
+    createDefaultAcCondenser(trailerLength),
     ...createDefaultTongueItems(trailerType),
   ];
 }
@@ -1017,6 +1033,10 @@ export function TrailerPlanner() {
     });
     setItems((prev) =>
       prev.map((item) => {
+        if (item.type === "ac_condenser") {
+          const nextX = clamp(newLength / 2 - item.w / 2, 0.5, Math.max(0.5, newLength - item.w - 0.5));
+          return { ...item, x: Number(nextX.toFixed(2)) };
+        }
         if (item.placement === "exterior") return item;
         if ((item.id === "default-sink" || item.id === "default-minisplit") && item.rotation === 90) {
           return { ...item, x: Number((newLength - item.w).toFixed(2)) };
@@ -1094,6 +1114,15 @@ export function TrailerPlanner() {
     const template = CATALOG.find((c) => c.modelKey === modelKey);
     if (!template) return;
     const id = `${template.type}-${Date.now()}-${Math.round(Math.random() * 999)}`;
+    if (template.type === "ac_condenser") {
+      const nextX = clamp(length / 2 - template.w / 2, 0.5, Math.max(0.5, length - template.w - 0.5));
+      setItems((prev) => [
+        ...prev,
+        { ...template, id, x: Number(nextX.toFixed(2)), y: Number((-template.h - 0.14).toFixed(2)), rotation: 0 },
+      ]);
+      setSelectedId(id);
+      return;
+    }
     if (template.type === "tv_ext") {
       const w = Math.min(template.w, length);
       setItems((prev) => [
@@ -1133,6 +1162,13 @@ export function TrailerPlanner() {
     function onMove(moveEvent: PointerEvent) {
       const dxFt = (moveEvent.clientX - startClientX) / (CELL * SCALE);
       const dyFt = (moveEvent.clientY - startClientY) / (CELL * SCALE);
+
+      if (item.type === "ac_condenser") {
+        const nextX = clamp(snap(origX + dxFt, 0.25), 0.2, Math.max(0.2, length - item.w - 0.2));
+        const nextY = origY + dyFt < TRAILER_WIDTH / 2 ? Number((-item.h - 0.14).toFixed(2)) : Number((TRAILER_WIDTH + 0.14).toFixed(2));
+        setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, x: nextX, y: nextY } : e)));
+        return;
+      }
 
       if (item.placement === "exterior") {
         const nextX = clamp(snap(origX + dxFt, 0.25), 0.1, Math.max(0.2, TONGUE_ZONE_FT - item.w));
@@ -1507,6 +1543,22 @@ export function TrailerPlanner() {
               className="relative border-[3px] border-slate-700 bg-white"
             >
               {renderEmergencyWindow2D(false)}
+              {exteriorItems
+                .filter((i) => i.type === "ac_condenser")
+                .map((item) => (
+                  <div
+                    key={item.id}
+                    style={{
+                      left: item.x * CELL,
+                      top: item.y < 0 ? -item.h * CELL - 4 : boardPxH + 4,
+                      width: item.w * CELL,
+                      height: item.h * CELL,
+                    }}
+                    className="absolute flex items-center justify-center rounded-[2px] border border-slate-700 bg-slate-200 px-1 text-center font-mono text-[8px] font-black text-slate-900"
+                  >
+                    A/C COND
+                  </div>
+                ))}
               {hoodZones.map((hz) => (
                 <div
                   key={hz.side}
@@ -1561,33 +1613,35 @@ export function TrailerPlanner() {
                 <circle cx={tonguePxW - 9} cy={boardPxH * 0.5} r={4} fill="#0f172a" stroke="#cbd5e1" strokeWidth={1.2} />
                 <rect x={12} y={boardPxH * 0.2} width={tonguePxW - 44} height={boardPxH * 0.6} rx={4} fill="#161d29" stroke="#475569" strokeWidth={2} />
               </svg>
-              {exteriorItems.map((item) => {
-                const isLp = item.type === "lp_tank";
-                const isGen = item.type === "gen_12kw";
-                return (
-                  <div
-                    key={item.id}
-                    style={{ left: item.x * CELL, top: item.y * CELL, width: item.w * CELL, height: item.h * CELL }}
-                    className="absolute flex flex-col items-center justify-center rounded-[3px] border-2 border-slate-700 bg-slate-900/95 p-1 text-center"
-                  >
-                    {isLp ? (
-                      <div className="flex flex-col items-center justify-center">
-                        <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-slate-300 bg-slate-200">
-                          <div className="h-2.5 w-2.5 rounded-full bg-slate-800" />
+              {exteriorItems
+                .filter((item) => item.type !== "ac_condenser")
+                .map((item) => {
+                  const isLp = item.type === "lp_tank";
+                  const isGen = item.type === "gen_12kw";
+                  return (
+                    <div
+                      key={item.id}
+                      style={{ left: item.x * CELL, top: item.y * CELL, width: item.w * CELL, height: item.h * CELL }}
+                      className="absolute flex flex-col items-center justify-center rounded-[3px] border-2 border-slate-700 bg-slate-900/95 p-1 text-center"
+                    >
+                      {isLp ? (
+                        <div className="flex flex-col items-center justify-center">
+                          <div className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-slate-300 bg-slate-200">
+                            <div className="h-2.5 w-2.5 rounded-full bg-slate-800" />
+                          </div>
+                          <span className="mt-0.5 font-mono text-[8px] font-black text-amber-300">LP GAS</span>
                         </div>
-                        <span className="mt-0.5 font-mono text-[8px] font-black text-amber-300">LP GAS</span>
-                      </div>
-                    ) : isGen ? (
-                      <div className="flex h-full w-full flex-col items-center justify-center rounded-[2px] border border-slate-500 bg-slate-800 px-1">
-                        <div className="mb-1 h-1 w-3/4 rounded-sm bg-slate-300" />
-                        <span className="font-mono text-[8px] font-black text-amber-300">GEN 12KW</span>
-                      </div>
-                    ) : (
-                      <span className="text-[10px] font-bold text-amber-200">{item.name}</span>
-                    )}
-                  </div>
-                );
-              })}
+                      ) : isGen ? (
+                        <div className="flex h-full w-full flex-col items-center justify-center rounded-[2px] border border-slate-500 bg-slate-800 px-1">
+                          <div className="mb-1 h-1 w-3/4 rounded-sm bg-slate-300" />
+                          <span className="font-mono text-[8px] font-black text-amber-300">GEN 12KW</span>
+                        </div>
+                      ) : (
+                        <span className="text-[10px] font-bold text-amber-200">{item.name}</span>
+                      )}
+                    </div>
+                  );
+                })}
             </div>
           </div>
 
@@ -1949,13 +2003,13 @@ export function TrailerPlanner() {
                 </div>
               )}
 
-              <div className="my-auto flex flex-col items-center overflow-x-auto py-6">
+              <div className="my-auto flex flex-col items-center overflow-x-auto py-8">
                 <div className="mb-1.5 font-mono text-[10px] tracking-widest text-slate-400">
                   {length} ft · {length * 12}"
                 </div>
 
                 <div
-                  style={{ width: (boardPxW + tonguePxW) * SCALE + 40, height: boardPxH * SCALE + 52 }}
+                  style={{ width: (boardPxW + tonguePxW) * SCALE + 40, height: boardPxH * SCALE + 64 }}
                   className="relative select-none"
                 >
                   <div className="flex items-center">
@@ -1978,6 +2032,33 @@ export function TrailerPlanner() {
                         className="relative"
                       >
                         {renderEmergencyWindow2D(true)}
+
+                        {items
+                          .filter((i) => i.type === "ac_condenser")
+                          .map((item) => {
+                            const isSel = item.id === selectedId;
+                            return (
+                              <div
+                                key={item.id}
+                                onPointerDown={(e) => startMove(item, e)}
+                                style={{
+                                  left: item.x * CELL,
+                                  top: item.y < 0 ? -item.h * CELL - 8 : boardPxH + 8,
+                                  width: item.w * CELL,
+                                  height: item.h * CELL,
+                                }}
+                                className={`absolute z-20 flex cursor-grab touch-none items-center justify-center gap-1.5 rounded-[3px] border-2 bg-zinc-200 px-2 text-zinc-900 shadow-lg transition ${
+                                  isSel ? "border-amber-400 ring-2 ring-amber-400/60" : "border-zinc-500 hover:border-amber-300"
+                                }`}
+                                title="Condensador A/C (arrastra para mover)"
+                              >
+                                <span className="h-5 w-5 shrink-0 rounded-full border-2 border-zinc-700 bg-zinc-800" />
+                                <span className="truncate font-mono text-[9px] font-black tracking-tight">
+                                  A/C CONDENSER
+                                </span>
+                              </div>
+                            );
+                          })}
 
                         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                           <span className="font-mono text-xs tracking-[0.35em] text-slate-500/50">
@@ -2082,7 +2163,7 @@ export function TrailerPlanner() {
                         </svg>
 
                         {items
-                          .filter((i) => i.placement === "exterior" && i.type !== "sign_basic")
+                          .filter((i) => i.placement === "exterior" && i.type !== "sign_basic" && i.type !== "ac_condenser")
                           .map((item) => {
                             const isLp = item.type === "lp_tank";
                             const isGen = item.type === "gen_12kw";
