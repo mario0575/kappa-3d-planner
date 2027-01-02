@@ -105,7 +105,7 @@ interface Shared3DPayload {
   items: { type: string; x: number; y: number; w: number; h: number; rotation: number }[];
 }
 
-export const TRAILER_WIDTH = 8.5;
+const TRAILER_WIDTH = 8.5;
 const TONGUE_ZONE_FT = 4.2;
 const SERVING_COUNTER_DEPTH_FT = 19 / 12;
 const HOOD_OVERHANG_FT = 0.5;
@@ -265,13 +265,15 @@ function createDefaultMinisplit(trailerLength: number): Equipment {
 
 function createDefaultAcCondenser(trailerLength: number): Equipment {
   const tpl = CATALOG.find((c) => c.type === "ac_condenser")!;
-  const centeredY = Number(((TRAILER_WIDTH - tpl.h) / 2).toFixed(2));
+  const centeredX = Number(
+    clamp(trailerLength / 2 - tpl.w / 2, 0.5, Math.max(0.5, trailerLength - tpl.w - 0.5)).toFixed(2),
+  );
   return {
     ...tpl,
     id: "default-ac-condenser",
-    x: Number((-tpl.w - 0.14).toFixed(2)),
-    y: centeredY,
-    rotation: 90,
+    x: centeredX,
+    y: Number((-tpl.h - 0.14).toFixed(2)),
+    rotation: 0,
   };
 }
 
@@ -1032,8 +1034,8 @@ export function TrailerPlanner() {
     setItems((prev) =>
       prev.map((item) => {
         if (item.type === "ac_condenser") {
-          const centeredY = Number(((TRAILER_WIDTH - item.h) / 2).toFixed(2));
-          return { ...item, x: Number((-item.w - 0.14).toFixed(2)), y: centeredY, rotation: 90 };
+          const nextX = clamp(newLength / 2 - item.w / 2, 0.5, Math.max(0.5, newLength - item.w - 0.5));
+          return { ...item, x: Number(nextX.toFixed(2)) };
         }
         if (item.placement === "exterior") return item;
         if ((item.id === "default-sink" || item.id === "default-minisplit") && item.rotation === 90) {
@@ -1113,16 +1115,10 @@ export function TrailerPlanner() {
     if (!template) return;
     const id = `${template.type}-${Date.now()}-${Math.round(Math.random() * 999)}`;
     if (template.type === "ac_condenser") {
-      const centeredY = Number(((TRAILER_WIDTH - template.h) / 2).toFixed(2));
+      const nextX = clamp(length / 2 - template.w / 2, 0.5, Math.max(0.5, length - template.w - 0.5));
       setItems((prev) => [
         ...prev,
-        {
-          ...template,
-          id,
-          x: Number((-template.w - 0.14).toFixed(2)),
-          y: centeredY,
-          rotation: 90,
-        },
+        { ...template, id, x: Number(nextX.toFixed(2)), y: Number((-template.h - 0.14).toFixed(2)), rotation: 0 },
       ]);
       setSelectedId(id);
       return;
@@ -1168,18 +1164,9 @@ export function TrailerPlanner() {
       const dyFt = (moveEvent.clientY - startClientY) / (CELL * SCALE);
 
       if (item.type === "ac_condenser") {
-        const nextY = clamp(
-          snap(origY + dyFt, 0.25),
-          0.4,
-          Math.max(0.4, TRAILER_WIDTH - item.h - 0.4),
-        );
-        setItems((prev) =>
-          prev.map((e) =>
-            e.id === item.id
-              ? { ...e, x: Number((-e.w - 0.14).toFixed(2)), y: nextY, rotation: 90 }
-              : e,
-          ),
-        );
+        const nextX = clamp(snap(origX + dxFt, 0.25), 0.2, Math.max(0.2, length - item.w - 0.2));
+        const nextY = origY + dyFt < TRAILER_WIDTH / 2 ? Number((-item.h - 0.14).toFixed(2)) : Number((TRAILER_WIDTH + 0.14).toFixed(2));
+        setItems((prev) => prev.map((e) => (e.id === item.id ? { ...e, x: nextX, y: nextY } : e)));
         return;
       }
 
@@ -1556,6 +1543,22 @@ export function TrailerPlanner() {
               className="relative border-[3px] border-slate-700 bg-white"
             >
               {renderEmergencyWindow2D(false)}
+              {exteriorItems
+                .filter((i) => i.type === "ac_condenser")
+                .map((item) => (
+                  <div
+                    key={item.id}
+                    style={{
+                      left: item.x * CELL,
+                      top: item.y < 0 ? -item.h * CELL - 4 : boardPxH + 4,
+                      width: item.w * CELL,
+                      height: item.h * CELL,
+                    }}
+                    className="absolute flex items-center justify-center rounded-[2px] border border-slate-700 bg-slate-200 px-1 text-center font-mono text-[8px] font-black text-slate-900"
+                  >
+                    A/C COND
+                  </div>
+                ))}
               {hoodZones.map((hz) => (
                 <div
                   key={hz.side}
@@ -1610,24 +1613,6 @@ export function TrailerPlanner() {
                 <circle cx={tonguePxW - 9} cy={boardPxH * 0.5} r={4} fill="#0f172a" stroke="#cbd5e1" strokeWidth={1.2} />
                 <rect x={12} y={boardPxH * 0.2} width={tonguePxW - 44} height={boardPxH * 0.6} rx={4} fill="#161d29" stroke="#475569" strokeWidth={2} />
               </svg>
-
-              {exteriorItems
-                .filter((i) => i.type === "ac_condenser")
-                .map((item) => (
-                  <div
-                    key={item.id}
-                    style={{
-                      left: -item.h * CELL - 4,
-                      top: item.y * CELL,
-                      width: item.h * CELL,
-                      height: item.w * CELL,
-                    }}
-                    className="absolute flex items-center justify-center rounded-[2px] border border-slate-700 bg-slate-200 px-0.5 text-center font-mono text-[7.5px] font-black text-slate-900 [writing-mode:vertical-rl]"
-                  >
-                    A/C COND
-                  </div>
-                ))}
-
               {exteriorItems
                 .filter((item) => item.type !== "ac_condenser")
                 .map((item) => {
@@ -2024,7 +2009,7 @@ export function TrailerPlanner() {
                 </div>
 
                 <div
-                  style={{ width: (boardPxW + tonguePxW) * SCALE + 64, height: boardPxH * SCALE + 64 }}
+                  style={{ width: (boardPxW + tonguePxW) * SCALE + 40, height: boardPxH * SCALE + 64 }}
                   className="relative select-none"
                 >
                   <div className="flex items-center">
@@ -2047,6 +2032,33 @@ export function TrailerPlanner() {
                         className="relative"
                       >
                         {renderEmergencyWindow2D(true)}
+
+                        {items
+                          .filter((i) => i.type === "ac_condenser")
+                          .map((item) => {
+                            const isSel = item.id === selectedId;
+                            return (
+                              <div
+                                key={item.id}
+                                onPointerDown={(e) => startMove(item, e)}
+                                style={{
+                                  left: item.x * CELL,
+                                  top: item.y < 0 ? -item.h * CELL - 8 : boardPxH + 8,
+                                  width: item.w * CELL,
+                                  height: item.h * CELL,
+                                }}
+                                className={`absolute z-20 flex cursor-grab touch-none items-center justify-center gap-1.5 rounded-[3px] border-2 bg-zinc-200 px-2 text-zinc-900 shadow-lg transition ${
+                                  isSel ? "border-amber-400 ring-2 ring-amber-400/60" : "border-zinc-500 hover:border-amber-300"
+                                }`}
+                                title="Condensador A/C (arrastra para mover)"
+                              >
+                                <span className="h-5 w-5 shrink-0 rounded-full border-2 border-zinc-700 bg-zinc-800" />
+                                <span className="truncate font-mono text-[9px] font-black tracking-tight">
+                                  A/C CONDENSER
+                                </span>
+                              </div>
+                            );
+                          })}
 
                         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                           <span className="font-mono text-xs tracking-[0.35em] text-slate-500/50">
@@ -2149,35 +2161,6 @@ export function TrailerPlanner() {
                           <circle cx={tonguePxW - 9} cy={boardPxH * 0.5} r={4} fill="#0f172a" stroke="#cbd5e1" strokeWidth={1.2} />
                           <rect x={12} y={boardPxH * 0.2} width={tonguePxW - 44} height={boardPxH * 0.6} rx={4} fill="#161d29" stroke="#475569" strokeWidth={2} />
                         </svg>
-
-                        {items
-                          .filter((i) => i.type === "ac_condenser")
-                          .map((item) => {
-                            const isSel = item.id === selectedId;
-                            return (
-                              <div
-                                key={item.id}
-                                onPointerDown={(e) => startMove(item, e)}
-                                style={{
-                                  left: -item.h * CELL - 8,
-                                  top: item.y * CELL,
-                                  width: item.h * CELL,
-                                  height: item.w * CELL,
-                                }}
-                                className={`absolute z-20 flex cursor-grab touch-none flex-col items-center justify-center rounded-[3px] border-2 bg-zinc-200 px-1 text-zinc-900 shadow-lg transition ${
-                                  isSel
-                                    ? "border-amber-400 ring-2 ring-amber-400/60"
-                                    : "border-zinc-500 hover:border-amber-300"
-                                }`}
-                                title="Condensador A/C (pared del tirón)"
-                              >
-                                <span className="h-4 w-4 shrink-0 rounded-full border-2 border-zinc-700 bg-zinc-800" />
-                                <span className="mt-1 font-mono text-[8px] font-black tracking-tight [writing-mode:vertical-rl]">
-                                  A/C COND
-                                </span>
-                              </div>
-                            );
-                          })}
 
                         {items
                           .filter((i) => i.placement === "exterior" && i.type !== "sign_basic" && i.type !== "ac_condenser")
