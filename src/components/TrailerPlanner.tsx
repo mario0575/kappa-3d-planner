@@ -719,8 +719,26 @@ export function TrailerPlanner() {
     if (sellerDiscountUsd > 0) {
       lines.push({ qty: 1, name: "Descuento del Vendedor", unitUsd: -sellerDiscountUsd });
     }
+    if (quote.freightUsd > 0) {
+      lines.push({
+        qty: 1,
+        name: `Envío / Freight (${miles > 0 ? `${miles} mi · ` : ""}${quote.stateRule.hub})`,
+        unitUsd: quote.freightUsd,
+      });
+    }
     return lines;
-  }, [length, trailerType, stateCode, quote, hiddenCostUsd, userEquipment, customExtras, sellerDiscountUsd, pricingOverrides]);
+  }, [
+    length,
+    trailerType,
+    stateCode,
+    quote,
+    hiddenCostUsd,
+    userEquipment,
+    customExtras,
+    sellerDiscountUsd,
+    pricingOverrides,
+    miles,
+  ]);
 
   const effectiveTotalCash = useMemo(() => {
     const hasOverride = Object.keys(pricingOverrides).length > 0;
@@ -730,8 +748,8 @@ export function TrailerPlanner() {
     }, 0);
     if (!hasOverride) return Math.max(0, Number((quote.totalCash + extrasSum).toFixed(2)));
     const itemsSum = pdfLineItems.reduce((acc, li) => acc + li.unitUsd * li.qty, 0);
-    return Math.max(0, Number((itemsSum + quote.freightUsd).toFixed(2)));
-  }, [pricingOverrides, customExtras, pdfLineItems, quote.totalCash, quote.freightUsd]);
+    return Math.max(0, Number(itemsSum.toFixed(2)));
+  }, [pricingOverrides, customExtras, pdfLineItems, quote.totalCash]);
 
   const hoodZones = useMemo(() => {
     const zones: { side: "back" | "front"; x: number; w: number; d: number }[] = [];
